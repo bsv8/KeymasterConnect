@@ -514,35 +514,13 @@ export class KeymasterConnectClient {
       this.request("application.sign_payment", params, options),
   };
 
-  /** File import, discovery, and reading through the wallet. @group MSFile */
+  /** Access files held by the wallet or a configured supplier. @group MSFile */
   readonly msfile = {
-    /** Check whether the active wallet can serve newly imported files. */
-    sellerStatus: (options?: KeymasterRequestOptions) => this.request("msfile.seller.status", {}, options),
-    /** Import a complete file and wait for it to be available to the seller. */
+    /** Import a complete file. */
     import: (params: MethodParams<"msfile.import">, options?: KeymasterRequestOptions) => this.request("msfile.import", params, options),
-    /** Read a complete file by seed hash, discovering and buying it if needed. */
-    read: (seedHashHex: string, options?: KeymasterRequestOptions & Pick<MethodParams<"msfile.content.read">, "clientRequestId" | "maxFullBlockPriceSatoshis">) =>
-      this.request("msfile.content.read", {
-        seedHashHex,
-        ...(options?.clientRequestId !== undefined ? { clientRequestId: options.clientRequestId } : {}),
-        ...(options?.maxFullBlockPriceSatoshis !== undefined ? { maxFullBlockPriceSatoshis: options.maxFullBlockPriceSatoshis } : {}),
-      }, options),
-    /** Query the original resumable read without starting a new purchase. */
-    readStatus: (clientRequestId: string, options?: KeymasterRequestOptions) =>
-      this.request("msfile.content.status", { clientRequestId }, options),
-    /** Open verified content or start/resume its authorized download. */
-    openContent: (params: MethodParams<"msfile.content.open">, options?: KeymasterRequestOptions) =>
-      this.request("msfile.content.open", params, options),
-    /** Query the wallet block-price ceiling or adjust an owned running read. */
-    downloadPrice: (params: MethodParams<"msfile.content.price"> = {}, options?: KeymasterRequestOptions) =>
-      this.request("msfile.content.price", params, options),
-    /** Read up to 256 KiB from verified content while its download continues. */
-    readRange: (params: MethodParams<"msfile.content.range">, options?: KeymasterRequestOptions) =>
-      this.request("msfile.content.range", params, { ...options, timeoutMs: options?.timeoutMs ?? 65_000 }),
-    followStream: (params: MethodParams<"msfile.streamseed.follow">, options?: KeymasterRequestOptions) =>
-      this.request("msfile.streamseed.follow", params, options),
-    readStream: (params: MethodParams<"msfile.streamseed.read">, options?: KeymasterRequestOptions) =>
-      this.request("msfile.streamseed.read", params, options),
+    /** Read a complete file from wallet storage by seed hash. */
+    read: (seedHashHex: string, options?: KeymasterRequestOptions) =>
+      this.request("msfile.content.read", { seedHashHex }, options),
     /** Check availability in the wallet and at its configured suppliers. */
     stat: (params: MsFileStatParams, options?: KeymasterRequestOptions): Promise<MsFileStatResult> =>
       this.request("msfile.stat", params, options),
@@ -552,6 +530,35 @@ export class KeymasterConnectClient {
     /** Read a single block from a specific source. The wallet handles any purchase. */
     readBlock: (params: MsFileBlockReadParams, options?: KeymasterRequestOptions): Promise<MsFileReadResult> =>
       this.request("msfile.block.read", params, options),
+  };
+
+  /** Find and purchase files, manage purchase progress, and follow StreamSeed. @group BitFS */
+  readonly bitfs = {
+    /** Check whether the active wallet can serve newly imported files. */
+    sellerStatus: (options?: KeymasterRequestOptions) => this.request("bitfs.seller.status", {}, options),
+    /** Acquire a complete file by seed hash. */
+    purchase: (seedHashHex: string, options?: KeymasterRequestOptions & Pick<MethodParams<"bitfs.purchase">, "clientRequestId" | "maxFullBlockPriceSatoshis">) =>
+      this.request("bitfs.purchase", {
+        seedHashHex,
+        ...(options?.clientRequestId !== undefined ? { clientRequestId: options.clientRequestId } : {}),
+        ...(options?.maxFullBlockPriceSatoshis !== undefined ? { maxFullBlockPriceSatoshis: options.maxFullBlockPriceSatoshis } : {}),
+      }, options),
+    /** Query the original purchase. */
+    purchaseStatus: (clientRequestId: string, options?: KeymasterRequestOptions) =>
+      this.request("bitfs.purchase.status", { clientRequestId }, options),
+    /** Open verified content or start/resume its authorized download. */
+    openPurchase: (params: MethodParams<"bitfs.purchase.open">, options?: KeymasterRequestOptions) =>
+      this.request("bitfs.purchase.open", params, options),
+    /** Query the wallet block-price ceiling or adjust an owned running purchase. */
+    purchasePrice: (params: MethodParams<"bitfs.purchase.price"> = {}, options?: KeymasterRequestOptions) =>
+      this.request("bitfs.purchase.price", params, options),
+    /** Read up to 256 KiB from verified content while its download continues. */
+    purchaseRange: (params: MethodParams<"bitfs.purchase.range">, options?: KeymasterRequestOptions) =>
+      this.request("bitfs.purchase.range", params, { ...options, timeoutMs: options?.timeoutMs ?? 65_000 }),
+    followStream: (params: MethodParams<"bitfs.streamseed.follow">, options?: KeymasterRequestOptions) =>
+      this.request("bitfs.streamseed.follow", params, options),
+    readStream: (params: MethodParams<"bitfs.streamseed.read">, options?: KeymasterRequestOptions) =>
+      this.request("bitfs.streamseed.read", params, options),
   };
 
   paymentStatus(params: PaymentStatusParams, options?: KeymasterRequestOptions): Promise<PaymentStatusResult> {

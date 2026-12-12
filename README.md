@@ -85,23 +85,15 @@ SDK 不提供 App 文件或对象存储接口。App 自行管理数据；独立 
 
 ## MSFile
 
-- `msfile.read(seedHashHex)` reads verified complete content by hash. The wallet checks local storage and can discover a BitFS seller and purchase the file.
+- `msfile.import({ fileName, content })` stores a file in the wallet and returns its Seed hash.
+- `msfile.read(seedHashHex)` reads a verified complete file from wallet storage.
 - `msfile.stat({ seedHashHex })` checks availability in the wallet and at configured suppliers.
-- `msfile.readSeed({ sourceId, seedHashHex })` reads the MasterSeed from the selected source.
-- `msfile.readBlock({ sourceId, seedHashHex, blockHashHex })` reads a block from the selected source.
-- `msfile.import({ fileName, content })` imports content and returns its seed hash once the seller can find it.
-- `msfile.sellerStatus()` checks seller readiness.
+- `msfile.readSeed({ sourceId, seedHashHex })` and `msfile.readBlock({ sourceId, seedHashHex, blockHashHex })` read verified content from a selected source.
 
-Version `0.4.0` supports resumable reads. Save a `clientRequestId` before calling `msfile.read(seedHashHex, { clientRequestId })` or `msfile.openContent({ seedHashHex, clientRequestId })`. Use `msfile.readStatus(clientRequestId)` to look up the same read after reconnecting.
+## BitFS
 
-`readStatus` and `openContent` report `pending` while the wallet is working, `available` when the complete file is readable, and `stopped` when the app should stop waiting. `stopped` includes `error.code` and `error.message`. If the wallet has an interrupted purchase, the user can resume it there and the app can check the same read ID again. `funds` reports settlement separately.
+Use `bitfs.purchase(seedHashHex, { clientRequestId })` to acquire a file. Use `bitfs.openPurchase({ seedHashHex, clientRequestId })` to open a purchase for progressive reading. Keep the request ID for `bitfs.purchaseStatus(clientRequestId)` and `bitfs.purchaseRange({ clientRequestId, offset, length })`. Status includes verified content progress and a separate funds state.
 
-`msfile.readRange({ clientRequestId, offset, length })` reads verified ranges while the complete file is still pending.
+`bitfs.purchasePrice()` reads the wallet's manual full-block price limit. An authorized application can pass a price limit when starting a purchase and adjust it by purchase ID while the download is running. `bitfs.sellerStatus()` reports seller readiness.
 
-`msfile.downloadPrice()` reads the wallet's maximum manual full-block price. Pass `maxFullBlockPriceSatoshis` to `openContent` to choose the new download's initial full-block price ceiling. The app may call `downloadPrice({ clientRequestId, maxFullBlockPriceSatoshis })` for a running download that it was authorized to adjust. Seed prices follow the wallet's existing rules.
-
-## StreamSeed live follow
-
-`msfile.streamseed.follow({ clientRequestId, streamId, enabled, mode })` starts, queries or stops following a track. Keep a stable request ID per page and track; `mode` selects `live` or `replay`. The result reports whether the wallet follows the stream and the first playable node ID (`"0"`). Reconnecting with the same request ID and node IDs continues the original follow; different pages hold independent requests.
-
-`msfile.streamseed.read({ clientRequestId, nodeId, blockOffset, length })` reads one verified node. Results report `pending`, `available` (node type, media block lengths and the requested bytes), `end` for the END node, or `stopped` when the follow is no longer active. Node IDs are decimal strings; one range is limited to 256 KiB.
+For StreamSeed, `bitfs.followStream({ clientRequestId, streamId, enabled, mode })` follows a track in live or replay mode. `bitfs.readStream({ clientRequestId, nodeId, blockOffset, length })` reads up to 256 KiB from a verified node.

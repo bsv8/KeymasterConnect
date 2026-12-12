@@ -703,15 +703,16 @@ export const PROTOCOL_METHODS = [
     "application.key",
     "application.sign_message",
     "application.sign_payment",
-    "msfile.seller.status",
+    "bitfs.seller.status",
     "msfile.import",
     "msfile.content.read",
-    "msfile.content.status",
-    "msfile.content.open",
-    "msfile.content.price",
-    "msfile.content.range",
-    "msfile.streamseed.follow",
-    "msfile.streamseed.read",
+    "bitfs.purchase",
+    "bitfs.purchase.status",
+    "bitfs.purchase.open",
+    "bitfs.purchase.price",
+    "bitfs.purchase.range",
+    "bitfs.streamseed.follow",
+    "bitfs.streamseed.read",
     "domain.profiles",
     "domain.get_public_key",
     "connect.login",
@@ -752,20 +753,21 @@ export interface MethodParamsMap {
     "application.key": { purpose: string };
     "application.sign_message": { purpose: string; message: BinaryField };
     "application.sign_payment": ApplicationPaymentParams;
-    "msfile.seller.status": {};
+    "bitfs.seller.status": {};
     "msfile.import": MsFileImportParams;
-    "msfile.content.read": MsFileContentReadParams;
-    "msfile.content.status": MsFileReadStatusParams;
-    "msfile.content.open": MsFileContentOpenParams;
-    "msfile.content.price": MsFileDownloadPriceParams;
-    "msfile.content.range": MsFileContentRangeParams;
-    "msfile.streamseed.follow": {
+    "msfile.content.read": MsFileStatParams;
+    "bitfs.purchase": MsFileContentReadParams;
+    "bitfs.purchase.status": MsFileReadStatusParams;
+    "bitfs.purchase.open": MsFileContentOpenParams;
+    "bitfs.purchase.price": MsFileDownloadPriceParams;
+    "bitfs.purchase.range": MsFileContentRangeParams;
+    "bitfs.streamseed.follow": {
         clientRequestId: string;
         streamId: string;
         enabled: boolean;
         mode: "live" | "replay";
     };
-    "msfile.streamseed.read": {
+    "bitfs.streamseed.read": {
         clientRequestId: string;
         nodeId: string;
         blockOffset: number;
@@ -801,15 +803,16 @@ export interface MethodResultMap {
     "application.key": { publicKeyHex: string };
     "application.sign_message": { publicKeyHex: string; signature: BinaryField };
     "application.sign_payment": { rawTxHex: string };
-    "msfile.seller.status": { ready: boolean };
+    "bitfs.seller.status": { ready: boolean };
     "msfile.import": { seedHashHex: string };
     "msfile.content.read": MsFileContentResult;
-    "msfile.content.status": MsFileReadStatus;
-    "msfile.content.open": MsFileReadStatus;
-    "msfile.content.price": MsFileDownloadPriceResult;
-    "msfile.content.range": MsFileContentRangeResult;
-    "msfile.streamseed.follow": { followed: boolean; firstNodeId: string };
-    "msfile.streamseed.read":
+    "bitfs.purchase": MsFileContentResult;
+    "bitfs.purchase.status": MsFileReadStatus;
+    "bitfs.purchase.open": MsFileReadStatus;
+    "bitfs.purchase.price": MsFileDownloadPriceResult;
+    "bitfs.purchase.range": MsFileContentRangeResult;
+    "bitfs.streamseed.follow": { followed: boolean; firstNodeId: string };
+    "bitfs.streamseed.read":
         | { status: "pending" | "stopped" }
         | { status: "end"; nodeId: string }
         | { status: "available"; nodeId: string; blockLengths: number[]; content: BinaryField };

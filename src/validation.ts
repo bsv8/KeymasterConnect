@@ -675,7 +675,7 @@ export function parseRequestMessage(raw: unknown, receiverIdentity: NetworkIdent
         case "payment.commit": normalized = validateReservation(params, true); break;
         case "payment.cancel": normalized = validateReservation(params, false); break;
         case "chain.get_height":
-        case "msfile.seller.status": keys(params, []); normalized = {}; break;
+        case "bitfs.seller.status": keys(params, []); normalized = {}; break;
         case "chain.list_script_history": normalized = validateScriptHistory(params); break;
         case "chain.get_transaction":
             keys(params, ["txid", "observedRawTxHex"]);
@@ -709,11 +709,12 @@ export function parseRequestMessage(raw: unknown, receiverIdentity: NetworkIdent
         case "msfile.import":
             keys(params, ["fileName", "content"]);
             normalized = { fileName: expectNonEmptyString(params.fileName, "fileName"), content: parseBinaryField(params.content, "content") }; break;
-        case "msfile.content.read":
-        case "msfile.content.open": {
+        case "msfile.content.read": normalized = validateMsFileStatParams(params); break;
+        case "bitfs.purchase":
+        case "bitfs.purchase.open": {
             keys(params, ["seedHashHex", "clientRequestId", "maxFullBlockPriceSatoshis"]);
             const price = msfileBlockPrice(params.maxFullBlockPriceSatoshis);
-            const needsId = method === "msfile.content.open" || price !== undefined || params.clientRequestId !== undefined;
+            const needsId = method === "bitfs.purchase.open" || price !== undefined || params.clientRequestId !== undefined;
             normalized = {
                 ...validateMsFileStatParams(params),
                 ...(needsId ? validatePaymentStatusParams({ clientRequestId: params.clientRequestId }) : {}),
@@ -721,10 +722,10 @@ export function parseRequestMessage(raw: unknown, receiverIdentity: NetworkIdent
             };
             break;
         }
-        case "msfile.content.status":
+        case "bitfs.purchase.status":
             normalized = validatePaymentStatusParams(params);
             break;
-        case "msfile.content.price": {
+        case "bitfs.purchase.price": {
             keys(params, ["clientRequestId", "maxFullBlockPriceSatoshis"]);
             const price = msfileBlockPrice(params.maxFullBlockPriceSatoshis);
             normalized = price === undefined && params.clientRequestId === undefined ? {} : {
@@ -735,7 +736,7 @@ export function parseRequestMessage(raw: unknown, receiverIdentity: NetworkIdent
                 throw new ProtocolValidationError("invalid_request", "Expected a full block price limit");
             break;
         }
-        case "msfile.content.range": {
+        case "bitfs.purchase.range": {
             keys(params, ["clientRequestId", "offset", "length"]);
             const { offset, length } = params;
             if (typeof offset !== "number" || !Number.isSafeInteger(offset) || offset < 0 ||
@@ -746,7 +747,7 @@ export function parseRequestMessage(raw: unknown, receiverIdentity: NetworkIdent
             normalized = { ...validatePaymentStatusParams({ clientRequestId: params.clientRequestId }), offset, length };
             break;
         }
-        case "msfile.streamseed.follow": {
+        case "bitfs.streamseed.follow": {
             keys(params, ["clientRequestId", "streamId", "enabled", "mode"]);
             if (typeof params.enabled !== "boolean" || (params.mode !== "live" && params.mode !== "replay")) {
                 throw new ProtocolValidationError("invalid_request", "Invalid StreamSeed follow parameters");
@@ -759,7 +760,7 @@ export function parseRequestMessage(raw: unknown, receiverIdentity: NetworkIdent
             };
             break;
         }
-        case "msfile.streamseed.read": {
+        case "bitfs.streamseed.read": {
             keys(params, ["clientRequestId", "nodeId", "blockOffset", "length"]);
             const { nodeId, blockOffset, length } = params;
             if (typeof nodeId !== "string" || !/^(0|[1-9][0-9]{0,19})$/u.test(nodeId) || BigInt(nodeId) > 0xffffffffffffffffn ||
