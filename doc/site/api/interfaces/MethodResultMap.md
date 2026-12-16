@@ -24,15 +24,16 @@
 | [`application.key`](#applicationkey) | `object` | Yes | — |
 | [`application.sign_message`](#applicationsign-message) | `object` | Yes | — |
 | [`application.sign_payment`](#applicationsign-payment) | `object` | Yes | — |
-| [`msfile.seller.status`](#msfilesellerstatus) | `object` | Yes | — |
+| [`bitfs.seller.status`](#bitfssellerstatus) | `object` | Yes | — |
 | [`msfile.import`](#msfileimport) | `object` | Yes | — |
 | [`msfile.content.read`](#msfilecontentread) | [`MsFileContentResult`](MsFileContentResult.md) | Yes | — |
-| [`msfile.content.status`](#msfilecontentstatus) | [`MsFileReadStatus`](../type-aliases/MsFileReadStatus.md) | Yes | — |
-| [`msfile.content.open`](#msfilecontentopen) | [`MsFileReadStatus`](../type-aliases/MsFileReadStatus.md) | Yes | — |
-| [`msfile.content.price`](#msfilecontentprice) | [`MsFileDownloadPriceResult`](MsFileDownloadPriceResult.md) | Yes | — |
-| [`msfile.content.range`](#msfilecontentrange) | [`MsFileContentRangeResult`](MsFileContentRangeResult.md) | Yes | — |
-| [`msfile.streamseed.follow`](#msfilestreamseedfollow) | `object` | Yes | — |
-| [`msfile.streamseed.read`](#msfilestreamseedread) | \{ `status`: `"pending"` \| `"stopped"`; \} \| \{ `status`: `"end"`; `nodeId`: `string`; \} \| \{ `status`: `"available"`; `nodeId`: `string`; `blockLengths`: `number`[]; `content`: [`BinaryField`](BinaryField.md); \} | Yes | — |
+| [`bitfs.purchase`](#bitfspurchase) | [`MsFileContentResult`](MsFileContentResult.md) | Yes | — |
+| [`bitfs.purchase.status`](#bitfspurchasestatus) | [`MsFileReadStatus`](../type-aliases/MsFileReadStatus.md) | Yes | — |
+| [`bitfs.purchase.open`](#bitfspurchaseopen) | [`MsFileReadStatus`](../type-aliases/MsFileReadStatus.md) | Yes | — |
+| [`bitfs.purchase.price`](#bitfspurchaseprice) | [`MsFileDownloadPriceResult`](MsFileDownloadPriceResult.md) | Yes | — |
+| [`bitfs.purchase.range`](#bitfspurchaserange) | [`MsFileContentRangeResult`](MsFileContentRangeResult.md) | Yes | — |
+| [`bitfs.streamseed.follow`](#bitfsstreamseedfollow) | `object` | Yes | — |
+| [`bitfs.streamseed.read`](#bitfsstreamseedread) | \{ `status`: `"pending"` \| `"stopped"`; \} \| \{ `status`: `"end"`; `nodeId`: `string`; \} \| \{ `status`: `"available"`; `nodeId`: `string`; `blockLengths`: `number`[]; `content`: [`BinaryField`](BinaryField.md); \} | Yes | — |
 | [`domain.profiles`](#domainprofiles) | [`DomainProfilesResult`](DomainProfilesResult.md) | Yes | — |
 | [`domain.get_public_key`](#domainget-public-key) | `object` | Yes | — |
 | [`connect.login`](#connectlogin) | [`ConnectLoginResult`](ConnectLoginResult.md) | Yes | — |
@@ -174,9 +175,9 @@
 
 ***
 
-### msfile.seller.status
+### bitfs.seller.status
 
-> **msfile.seller.status**: `object`
+> **bitfs.seller.status**: `object`
 
 #### ready
 
@@ -200,33 +201,39 @@
 
 ***
 
-### msfile.content.status
+### bitfs.purchase
 
-> **msfile.content.status**: [`MsFileReadStatus`](../type-aliases/MsFileReadStatus.md)
-
-***
-
-### msfile.content.open
-
-> **msfile.content.open**: [`MsFileReadStatus`](../type-aliases/MsFileReadStatus.md)
+> **bitfs.purchase**: [`MsFileContentResult`](MsFileContentResult.md)
 
 ***
 
-### msfile.content.price
+### bitfs.purchase.status
 
-> **msfile.content.price**: [`MsFileDownloadPriceResult`](MsFileDownloadPriceResult.md)
-
-***
-
-### msfile.content.range
-
-> **msfile.content.range**: [`MsFileContentRangeResult`](MsFileContentRangeResult.md)
+> **bitfs.purchase.status**: [`MsFileReadStatus`](../type-aliases/MsFileReadStatus.md)
 
 ***
 
-### msfile.streamseed.follow
+### bitfs.purchase.open
 
-> **msfile.streamseed.follow**: `object`
+> **bitfs.purchase.open**: [`MsFileReadStatus`](../type-aliases/MsFileReadStatus.md)
+
+***
+
+### bitfs.purchase.price
+
+> **bitfs.purchase.price**: [`MsFileDownloadPriceResult`](MsFileDownloadPriceResult.md)
+
+***
+
+### bitfs.purchase.range
+
+> **bitfs.purchase.range**: [`MsFileContentRangeResult`](MsFileContentRangeResult.md)
+
+***
+
+### bitfs.streamseed.follow
+
+> **bitfs.streamseed.follow**: `object`
 
 #### followed
 
@@ -238,9 +245,9 @@
 
 ***
 
-### msfile.streamseed.read
+### bitfs.streamseed.read
 
-> **msfile.streamseed.read**: \{ `status`: `"pending"` \| `"stopped"`; \} \| \{ `status`: `"end"`; `nodeId`: `string`; \} \| \{ `status`: `"available"`; `nodeId`: `string`; `blockLengths`: `number`[]; `content`: [`BinaryField`](BinaryField.md); \}
+> **bitfs.streamseed.read**: \{ `status`: `"pending"` \| `"stopped"`; \} \| \{ `status`: `"end"`; `nodeId`: `string`; \} \| \{ `status`: `"available"`; `nodeId`: `string`; `blockLengths`: `number`[]; `content`: [`BinaryField`](BinaryField.md); \}
 
 ***
 

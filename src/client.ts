@@ -514,20 +514,20 @@ export class KeymasterConnectClient {
       this.request("application.sign_payment", params, options),
   };
 
-  /** Access files held by the wallet or a configured supplier. @group MSFile */
+  /** Access files held in the wallet's local storage. @group MSFile */
   readonly msfile = {
     /** Import a complete file. */
     import: (params: MethodParams<"msfile.import">, options?: KeymasterRequestOptions) => this.request("msfile.import", params, options),
     /** Read a complete file from wallet storage by seed hash. */
     read: (seedHashHex: string, options?: KeymasterRequestOptions) =>
       this.request("msfile.content.read", { seedHashHex }, options),
-    /** Check availability in the wallet and at its configured suppliers. */
+    /** Check availability in the wallet's local storage. */
     stat: (params: MsFileStatParams, options?: KeymasterRequestOptions): Promise<MsFileStatResult> =>
       this.request("msfile.stat", params, options),
-    /** Read a MasterSeed from a specific source. The wallet handles any purchase. */
+    /** Read a MasterSeed from local storage. The wallet handles any purchase. */
     readSeed: (params: MsFileSeedReadParams, options?: KeymasterRequestOptions): Promise<MsFileReadResult> =>
       this.request("msfile.seed.read", params, options),
-    /** Read a single block from a specific source. The wallet handles any purchase. */
+    /** Read a single block from local storage. The wallet handles any purchase. */
     readBlock: (params: MsFileBlockReadParams, options?: KeymasterRequestOptions): Promise<MsFileReadResult> =>
       this.request("msfile.block.read", params, options),
   };

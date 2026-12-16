@@ -27,15 +27,16 @@
 | [`application.key`](#applicationkey) | `object` | Yes | — |
 | [`application.sign_message`](#applicationsign-message) | `object` | Yes | — |
 | [`application.sign_payment`](#applicationsign-payment) | [`ApplicationPaymentParams`](ApplicationPaymentParams.md) | Yes | — |
-| [`msfile.seller.status`](#msfilesellerstatus) | `object` | Yes | — |
+| [`bitfs.seller.status`](#bitfssellerstatus) | `object` | Yes | — |
 | [`msfile.import`](#msfileimport) | [`MsFileImportParams`](MsFileImportParams.md) | Yes | — |
-| [`msfile.content.read`](#msfilecontentread) | [`MsFileContentReadParams`](MsFileContentReadParams.md) | Yes | — |
-| [`msfile.content.status`](#msfilecontentstatus) | [`MsFileReadStatusParams`](MsFileReadStatusParams.md) | Yes | — |
-| [`msfile.content.open`](#msfilecontentopen) | [`MsFileContentOpenParams`](../type-aliases/MsFileContentOpenParams.md) | Yes | — |
-| [`msfile.content.price`](#msfilecontentprice) | [`MsFileDownloadPriceParams`](MsFileDownloadPriceParams.md) | Yes | — |
-| [`msfile.content.range`](#msfilecontentrange) | [`MsFileContentRangeParams`](MsFileContentRangeParams.md) | Yes | — |
-| [`msfile.streamseed.follow`](#msfilestreamseedfollow) | `object` | Yes | — |
-| [`msfile.streamseed.read`](#msfilestreamseedread) | `object` | Yes | — |
+| [`msfile.content.read`](#msfilecontentread) | [`MsFileStatParams`](MsFileStatParams.md) | Yes | — |
+| [`bitfs.purchase`](#bitfspurchase) | [`MsFileContentReadParams`](MsFileContentReadParams.md) | Yes | — |
+| [`bitfs.purchase.status`](#bitfspurchasestatus) | [`MsFileReadStatusParams`](MsFileReadStatusParams.md) | Yes | — |
+| [`bitfs.purchase.open`](#bitfspurchaseopen) | [`MsFileContentOpenParams`](../type-aliases/MsFileContentOpenParams.md) | Yes | — |
+| [`bitfs.purchase.price`](#bitfspurchaseprice) | [`MsFileDownloadPriceParams`](MsFileDownloadPriceParams.md) | Yes | — |
+| [`bitfs.purchase.range`](#bitfspurchaserange) | [`MsFileContentRangeParams`](MsFileContentRangeParams.md) | Yes | — |
+| [`bitfs.streamseed.follow`](#bitfsstreamseedfollow) | `object` | Yes | — |
+| [`bitfs.streamseed.read`](#bitfsstreamseedread) | `object` | Yes | — |
 | [`domain.profiles`](#domainprofiles) | [`DomainProfilesParams`](DomainProfilesParams.md) | Yes | — |
 | [`domain.get_public_key`](#domainget-public-key) | [`DomainGetPublicKeyParams`](DomainGetPublicKeyParams.md) | Yes | — |
 | [`connect.login`](#connectlogin) | [`ConnectLoginParams`](ConnectLoginParams.md) | Yes | — |
@@ -185,9 +186,9 @@
 
 ***
 
-### msfile.seller.status
+### bitfs.seller.status
 
-> **msfile.seller.status**: `object`
+> **bitfs.seller.status**: `object`
 
 ***
 
@@ -199,37 +200,43 @@
 
 ### msfile.content.read
 
-> **msfile.content.read**: [`MsFileContentReadParams`](MsFileContentReadParams.md)
+> **msfile.content.read**: [`MsFileStatParams`](MsFileStatParams.md)
 
 ***
 
-### msfile.content.status
+### bitfs.purchase
 
-> **msfile.content.status**: [`MsFileReadStatusParams`](MsFileReadStatusParams.md)
-
-***
-
-### msfile.content.open
-
-> **msfile.content.open**: [`MsFileContentOpenParams`](../type-aliases/MsFileContentOpenParams.md)
+> **bitfs.purchase**: [`MsFileContentReadParams`](MsFileContentReadParams.md)
 
 ***
 
-### msfile.content.price
+### bitfs.purchase.status
 
-> **msfile.content.price**: [`MsFileDownloadPriceParams`](MsFileDownloadPriceParams.md)
-
-***
-
-### msfile.content.range
-
-> **msfile.content.range**: [`MsFileContentRangeParams`](MsFileContentRangeParams.md)
+> **bitfs.purchase.status**: [`MsFileReadStatusParams`](MsFileReadStatusParams.md)
 
 ***
 
-### msfile.streamseed.follow
+### bitfs.purchase.open
 
-> **msfile.streamseed.follow**: `object`
+> **bitfs.purchase.open**: [`MsFileContentOpenParams`](../type-aliases/MsFileContentOpenParams.md)
+
+***
+
+### bitfs.purchase.price
+
+> **bitfs.purchase.price**: [`MsFileDownloadPriceParams`](MsFileDownloadPriceParams.md)
+
+***
+
+### bitfs.purchase.range
+
+> **bitfs.purchase.range**: [`MsFileContentRangeParams`](MsFileContentRangeParams.md)
+
+***
+
+### bitfs.streamseed.follow
+
+> **bitfs.streamseed.follow**: `object`
 
 #### clientRequestId
 
@@ -249,9 +256,9 @@
 
 ***
 
-### msfile.streamseed.read
+### bitfs.streamseed.read
 
-> **msfile.streamseed.read**: `object`
+> **bitfs.streamseed.read**: `object`
 
 #### clientRequestId
 

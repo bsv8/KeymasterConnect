@@ -2,6 +2,16 @@
 
 # Type Alias: MsFileSourceStat
 
-> **MsFileSourceStat** = [`MsFileRemoteSourceStat`](MsFileRemoteSourceStat.md)\<[`MsFileSupplierStat`](MsFileSupplierStat.md)\> \| [`MsFileLocalSourceStat`](MsFileLocalSourceStat.md)\<[`MsFileSupplierStat`](MsFileSupplierStat.md)\>
+> **MsFileSourceStat** = [`MsFileStatEntry`](MsFileStatEntry.md) & `object`
 
-统一 MSFile API 返回的 local/remote 来源状态。
+本地来源结果补充稳定来源路由信息后的公共视图。
+
+## Type Declaration
+
+### sourceId
+
+> **sourceId**: *typeof* [`MSFILE_LOCAL_SOURCE_ID`](../variables/MSFILE_LOCAL_SOURCE_ID.md)
+
+### sourceKind
+
+> **sourceKind**: `"local-bitfs"`

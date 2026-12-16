@@ -99,10 +99,7 @@ export interface ChannelMessageReceivedEventData {
     rawEnvelope?: Uint8Array;
 }
 
-/** libp2p protocol ID；wire 真值来自 MSFile Proxy Wire Messages v1。 */
-export const MSFILE_PROTOCOL_ID = "/msfile/1.0.0";
-
-/** Frame / 内容硬上限。与 wire 规范一致，两层共同执行。 */
+/** 内容硬上限。MSFile 只管理本地文件仓，本文件不再定义远端 wire 协议。 */
 export const MSFILE_MAX_HEADER_BYTES = 65536;
 
 export const MSFILE_MAX_SEED_BYTES = 16 * 1024 * 1024;
@@ -123,13 +120,12 @@ export type MsFileSatoshiAmount = string;
 /** Keymaster 内置本地 BitFS 来源的稳定路由标识。 */
 export const MSFILE_LOCAL_SOURCE_ID = "local-bitfs";
 
-/** MSFile 来源类型；本地来源不经过 `/msfile/1.0.0`。 */
-export type MsFileSourceKind = "local-bitfs" | "remote-proxy";
+/** MSFile 来源类型；只保留本地来源。 */
+export type MsFileSourceKind = "local-bitfs";
 
 /** 校验 MSFile 来源路由标识；拒绝路径字符和无界文本。 */
 export function isValidMsFileSourceId(input: unknown): input is string {
-    return typeof input === "string"
-        && (input === MSFILE_LOCAL_SOURCE_ID || /^remote-proxy:(02|03)[0-9a-f]{64}$/u.test(input));
+    return typeof input === "string" && input === MSFILE_LOCAL_SOURCE_ID;
 }
 
 export interface MsFileStatParams {
@@ -190,7 +186,6 @@ export type MsFileReadStatus = MsFileReadStatusDetails & (
 );
 
 export interface MsFileStatAvailableEntry {
-    supplierPublicKeyHex: string;
     status: "available";
     recommendedFilename: string;
     /** 十进制字符串形式的 uint64 字节数。 */
@@ -199,53 +194,24 @@ export interface MsFileStatAvailableEntry {
 }
 
 export interface MsFileStatAbsentEntry {
-    supplierPublicKeyHex: string;
     status: "absent";
 }
 
-export interface MsFileStatDiscoveringEntry {
-    supplierPublicKeyHex: string;
-    status: "discovering";
-    retryAfterMs: number;
-}
-
-export interface MsFileStatQuotedEntry {
-    supplierPublicKeyHex: string;
-    status: "quoted";
-    recommendedFilename: string;
-    fileSizeBytes: MsFileSatoshiAmount;
-    mediaType: string;
-    minSeedPriceSatoshis: MsFileSatoshiAmount;
-    maxSeedPriceSatoshis: MsFileSatoshiAmount;
-    minFullBlockPriceSatoshis: MsFileSatoshiAmount;
-    maxFullBlockPriceSatoshis: MsFileSatoshiAmount;
-}
-
 export interface MsFileStatNetworkErrorEntry {
-    supplierPublicKeyHex: string;
     status: "network-error";
 }
 
-export type MsFileSupplierStat = MsFileStatAvailableEntry | MsFileStatAbsentEntry | MsFileStatDiscoveringEntry | MsFileStatQuotedEntry | MsFileStatNetworkErrorEntry;
+export type MsFileStatEntry = MsFileStatAvailableEntry | MsFileStatAbsentEntry | MsFileStatNetworkErrorEntry;
 
-export /** 远程 Proxy 结果补充来源路由信息后的公共视图。 */
-type MsFileRemoteSourceStat<T> = T extends MsFileSupplierStat ? T & {
-    sourceId: string; /** 固定为远程 Proxy。 */
-    sourceKind: "remote-proxy";
-} : never;
-
-export /** local 结果没有远程供应商公钥，不能用假公钥占位。 */
-type MsFileLocalSourceStat<T> = T extends MsFileSupplierStat ? Omit<T, "supplierPublicKeyHex"> & {
-    sourceId: typeof MSFILE_LOCAL_SOURCE_ID; /** 固定为本地 BitFS。 */
+/** 本地来源结果补充稳定来源路由信息后的公共视图。 */
+export type MsFileSourceStat = MsFileStatEntry & {
+    sourceId: typeof MSFILE_LOCAL_SOURCE_ID;
     sourceKind: "local-bitfs";
-} : never;
-
-/** 统一 MSFile API 返回的 local/remote 来源状态。 */
-export type MsFileSourceStat = MsFileRemoteSourceStat<MsFileSupplierStat> | MsFileLocalSourceStat<MsFileSupplierStat>;
+};
 
 export interface MsFileStatResult {
     seedHashHex: string;
-    /** 所有本地与远程来源；本地来源固定排在第一位。 */
+    /** 本地来源状态（单仓语义，只含目标仓结果）。 */
     sources: MsFileSourceStat[];
 }
 
@@ -258,7 +224,7 @@ export interface MsFileSeedReadParams {
 export interface MsFileBlockReadParams {
     /** 要读取的来源路由标识。 */
     sourceId: string;
-    /** Block 所属 Seed；remote wire 不发送该字段。 */
+    /** Block 所属 Seed；用于本地精确寻址和关系校验。 */
     seedHashHex: string;
     blockHashHex: string;
 }
@@ -324,9 +290,8 @@ export type ProtocolErrorCode =
  | "id_conflict" | "msfile_read_not_found" | "msfile_read_interrupted" | "msfile_read_cancelled" | "msfile_range_timeout"
  | "name_not_found" | "invalid_name" | "invalid_public_key" | "primary_name_required"
  | "domain_service_not_configured" | "domain_service_unavailable" | "domain_network_mismatch"
-// MSFile 稳定公开错误码（施工单 §6）。supplier wire error code 保留为
-// 内部诊断，不把任意远端字符串直接变成公开 code。
- | "msfile_not_configured" | "msfile_unavailable" | "msfile_identity_required" | "msfile_supplier_not_found" | "msfile_supplier_disabled" | "msfile_invalid_hash" | "msfile_price_limit_exceeded" | "msfile_integrity_error" | "msfile_content_not_found" | "msfile_rate_limited" | "msfile_supplier_error" | "msfile_transport_error" | "msfile_protocol_error" | "internal_error";
+// MSFile 稳定公开错误码（施工单 §6）。
+ | "msfile_not_configured" | "msfile_unavailable" | "msfile_identity_required" | "msfile_invalid_hash" | "msfile_price_limit_exceeded" | "msfile_integrity_error" | "msfile_content_not_found" | "msfile_already_exists" | "msfile_rate_limited" | "msfile_transport_error" | "msfile_protocol_error" | "internal_error";
 
 export interface ProtocolError {
     code: ProtocolErrorCode;

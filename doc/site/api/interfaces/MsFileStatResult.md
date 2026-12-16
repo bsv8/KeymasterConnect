@@ -7,7 +7,7 @@
 | Property | Type | Required | Description |
 | :--- | :--- | :---: | :--- |
 | [`seedHashHex`](#seedhashhex) | `string` | Yes | — |
-| [`sources`](#sources) | [`MsFileSourceStat`](../type-aliases/MsFileSourceStat.md)[] | Yes | 所有本地与远程来源；本地来源固定排在第一位。 |
+| [`sources`](#sources) | [`MsFileSourceStat`](../type-aliases/MsFileSourceStat.md)[] | Yes | 本地来源状态（单仓语义，只含目标仓结果）。 |
 
 ## Properties
 
@@ -21,4 +21,4 @@
 
 > **sources**: [`MsFileSourceStat`](../type-aliases/MsFileSourceStat.md)[]
 
-所有本地与远程来源；本地来源固定排在第一位。
+本地来源状态（单仓语义，只含目标仓结果）。

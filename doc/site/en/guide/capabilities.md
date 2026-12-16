@@ -19,7 +19,7 @@ All business calls use the current connection binding, carry no wallet public ke
 | `payment.pay` / `payment.status` | Pay on the connected wallet network with an outputs array / query payment status |
 | `channel.publish` | Publish signed JSON to an exact channel |
 | `channel.subscription_set` | Replace the current session's contributed exact subscription set |
-| `msfile.stat` | Query where content lives and supplier quotes |
+| `msfile.stat` | Check availability in the wallet's local storage |
 | `msfile.seed.read` / `msfile.block.read` | Read and verify a Seed or Block |
 
 ## Shared call options

@@ -248,14 +248,6 @@
         "link": "/api/interfaces/MsFileStatAbsentEntry.md"
       },
       {
-        "text": "MsFileStatDiscoveringEntry",
-        "link": "/api/interfaces/MsFileStatDiscoveringEntry.md"
-      },
-      {
-        "text": "MsFileStatQuotedEntry",
-        "link": "/api/interfaces/MsFileStatQuotedEntry.md"
-      },
-      {
         "text": "MsFileStatNetworkErrorEntry",
         "link": "/api/interfaces/MsFileStatNetworkErrorEntry.md"
       },
@@ -566,16 +558,8 @@
         "link": "/api/type-aliases/MsFileReadStatus.md"
       },
       {
-        "text": "MsFileSupplierStat",
-        "link": "/api/type-aliases/MsFileSupplierStat.md"
-      },
-      {
-        "text": "MsFileRemoteSourceStat",
-        "link": "/api/type-aliases/MsFileRemoteSourceStat.md"
-      },
-      {
-        "text": "MsFileLocalSourceStat",
-        "link": "/api/type-aliases/MsFileLocalSourceStat.md"
+        "text": "MsFileStatEntry",
+        "link": "/api/type-aliases/MsFileStatEntry.md"
       },
       {
         "text": "MsFileSourceStat",
@@ -675,10 +659,6 @@
     "text": "Variables",
     "collapsed": true,
     "items": [
-      {
-        "text": "MSFILE_PROTOCOL_ID",
-        "link": "/api/variables/MSFILE_PROTOCOL_ID.md"
-      },
       {
         "text": "MSFILE_MAX_HEADER_BYTES",
         "link": "/api/variables/MSFILE_MAX_HEADER_BYTES.md"

@@ -284,7 +284,7 @@ inference.
 
 ##### M
 
-`M` *extends* `"identity.get"` \| `"intent.sign"` \| `"cipher.encrypt"` \| `"cipher.decrypt"` \| `"payment.pay"` \| `"payment.status"` \| `"payment.prepare"` \| `"payment.commit"` \| `"payment.cancel"` \| `"chain.get_height"` \| `"chain.list_script_history"` \| `"chain.get_transaction"` \| `"chain.get_transactions"` \| `"chain.list_script_unspent"` \| `"chain.broadcast"` \| `"application.key"` \| `"application.sign_message"` \| `"application.sign_payment"` \| `"msfile.seller.status"` \| `"msfile.import"` \| `"msfile.content.read"` \| `"msfile.content.status"` \| `"msfile.content.open"` \| `"msfile.content.price"` \| `"msfile.content.range"` \| `"msfile.streamseed.follow"` \| `"msfile.streamseed.read"` \| `"domain.profiles"` \| `"domain.get_public_key"` \| `"connect.login"` \| `"connect.logout"` \| `"connect.launch"` \| `"channel.publish"` \| `"channel.subscription_set"` \| `"msfile.stat"` \| `"msfile.seed.read"` \| `"msfile.block.read"`
+`M` *extends* `"identity.get"` \| `"intent.sign"` \| `"cipher.encrypt"` \| `"cipher.decrypt"` \| `"payment.pay"` \| `"payment.status"` \| `"payment.prepare"` \| `"payment.commit"` \| `"payment.cancel"` \| `"chain.get_height"` \| `"chain.list_script_history"` \| `"chain.get_transaction"` \| `"chain.get_transactions"` \| `"chain.list_script_unspent"` \| `"chain.broadcast"` \| `"application.key"` \| `"application.sign_message"` \| `"application.sign_payment"` \| `"bitfs.seller.status"` \| `"msfile.import"` \| `"msfile.content.read"` \| `"bitfs.purchase"` \| `"bitfs.purchase.status"` \| `"bitfs.purchase.open"` \| `"bitfs.purchase.price"` \| `"bitfs.purchase.range"` \| `"bitfs.streamseed.follow"` \| `"bitfs.streamseed.read"` \| `"domain.profiles"` \| `"domain.get_public_key"` \| `"connect.login"` \| `"connect.logout"` \| `"connect.launch"` \| `"channel.publish"` \| `"channel.subscription_set"` \| `"msfile.stat"` \| `"msfile.seed.read"` \| `"msfile.block.read"`
 
 #### Parameters
 
@@ -341,71 +341,13 @@ Identity returned by the authenticated wallet, or null before establishment.
 
 `Readonly`\<[`NetworkIdentity`](../interfaces/NetworkIdentity.md)\> \| `null`
 
-## Constructors
+## BitFS
 
-### Constructor
+### bitfs
 
-> **new KeymasterConnectClient**(`options`): `KeymasterConnectClient`
+> `readonly` **bitfs**: `object`
 
-#### Parameters
-
-##### options
-
-[`KeymasterConnectOptions`](../interfaces/KeymasterConnectOptions.md)
-
-#### Returns
-
-`KeymasterConnectClient`
-
-## Methods
-
-### registerTools()
-
-> **registerTools**(`tools`, `options?`): `Promise`\<[`AiToolsRegistered`](../interfaces/AiToolsRegistered.md)\>
-
-Replace this connection's tool set. Empty array unregisters all tools. Re-register explicitly after reconnect.
-
-#### Parameters
-
-##### tools
-
-[`AiTool`](../interfaces/AiTool.md)[]
-
-##### options?
-
-`Pick`\<[`KeymasterRequestOptions`](../interfaces/KeymasterRequestOptions.md), `"signal"` \| `"timeoutMs"`\> = `{}`
-
-#### Returns
-
-`Promise`\<[`AiToolsRegistered`](../interfaces/AiToolsRegistered.md)\>
-
-***
-
-### paymentStatus()
-
-> **paymentStatus**(`params`, `options?`): `Promise`\<[`PaymentPayResult`](../interfaces/PaymentPayResult.md)\>
-
-#### Parameters
-
-##### params
-
-[`PaymentStatusParams`](../interfaces/PaymentStatusParams.md)
-
-##### options?
-
-[`KeymasterRequestOptions`](../interfaces/KeymasterRequestOptions.md)
-
-#### Returns
-
-`Promise`\<[`PaymentPayResult`](../interfaces/PaymentPayResult.md)\>
-
-## MSFile
-
-### msfile
-
-> `readonly` **msfile**: `object`
-
-File import, discovery, and reading through the wallet.
+Find and purchase files, manage purchase progress, and follow StreamSeed.
 
 #### sellerStatus
 
@@ -423,31 +365,11 @@ Check whether the active wallet can serve newly imported files.
 
 `Promise`\<\{ `ready`: `boolean`; \}\>
 
-#### import
+#### purchase
 
-> **import**: (`params`, `options?`) => `Promise`\<\{ `seedHashHex`: `string`; \}\>
+> **purchase**: (`seedHashHex`, `options?`) => `Promise`\<[`MsFileContentResult`](../interfaces/MsFileContentResult.md)\>
 
-Import a complete file and wait for it to be available to the seller.
-
-##### Parameters
-
-###### params
-
-[`MsFileImportParams`](../interfaces/MsFileImportParams.md)
-
-###### options?
-
-[`KeymasterRequestOptions`](../interfaces/KeymasterRequestOptions.md)
-
-##### Returns
-
-`Promise`\<\{ `seedHashHex`: `string`; \}\>
-
-#### read
-
-> **read**: (`seedHashHex`, `options?`) => `Promise`\<[`MsFileContentResult`](../interfaces/MsFileContentResult.md)\>
-
-Read a complete file by seed hash, discovering and buying it if needed.
+Acquire a complete file by seed hash.
 
 ##### Parameters
 
@@ -457,17 +379,17 @@ Read a complete file by seed hash, discovering and buying it if needed.
 
 ###### options?
 
-[`KeymasterRequestOptions`](../interfaces/KeymasterRequestOptions.md) & `Pick`\<[`MsFileContentReadParams`](../interfaces/MsFileContentReadParams.md), `"maxFullBlockPriceSatoshis"` \| `"clientRequestId"`\>
+[`KeymasterRequestOptions`](../interfaces/KeymasterRequestOptions.md) & `Pick`\<[`MsFileContentReadParams`](../interfaces/MsFileContentReadParams.md), `"clientRequestId"` \| `"maxFullBlockPriceSatoshis"`\>
 
 ##### Returns
 
 `Promise`\<[`MsFileContentResult`](../interfaces/MsFileContentResult.md)\>
 
-#### readStatus
+#### purchaseStatus
 
-> **readStatus**: (`clientRequestId`, `options?`) => `Promise`\<[`MsFileReadStatus`](../type-aliases/MsFileReadStatus.md)\>
+> **purchaseStatus**: (`clientRequestId`, `options?`) => `Promise`\<[`MsFileReadStatus`](../type-aliases/MsFileReadStatus.md)\>
 
-Query the original resumable read without starting a new purchase.
+Query the original purchase.
 
 ##### Parameters
 
@@ -483,9 +405,9 @@ Query the original resumable read without starting a new purchase.
 
 `Promise`\<[`MsFileReadStatus`](../type-aliases/MsFileReadStatus.md)\>
 
-#### openContent
+#### openPurchase
 
-> **openContent**: (`params`, `options?`) => `Promise`\<[`MsFileReadStatus`](../type-aliases/MsFileReadStatus.md)\>
+> **openPurchase**: (`params`, `options?`) => `Promise`\<[`MsFileReadStatus`](../type-aliases/MsFileReadStatus.md)\>
 
 Open verified content or start/resume its authorized download.
 
@@ -503,11 +425,11 @@ Open verified content or start/resume its authorized download.
 
 `Promise`\<[`MsFileReadStatus`](../type-aliases/MsFileReadStatus.md)\>
 
-#### downloadPrice
+#### purchasePrice
 
-> **downloadPrice**: (`params`, `options?`) => `Promise`\<[`MsFileDownloadPriceResult`](../interfaces/MsFileDownloadPriceResult.md)\>
+> **purchasePrice**: (`params`, `options?`) => `Promise`\<[`MsFileDownloadPriceResult`](../interfaces/MsFileDownloadPriceResult.md)\>
 
-Query the wallet block-price ceiling or adjust an owned running read.
+Query the wallet block-price ceiling or adjust an owned running purchase.
 
 ##### Parameters
 
@@ -523,9 +445,9 @@ Query the wallet block-price ceiling or adjust an owned running read.
 
 `Promise`\<[`MsFileDownloadPriceResult`](../interfaces/MsFileDownloadPriceResult.md)\>
 
-#### readRange
+#### purchaseRange
 
-> **readRange**: (`params`, `options?`) => `Promise`\<[`MsFileContentRangeResult`](../interfaces/MsFileContentRangeResult.md)\>
+> **purchaseRange**: (`params`, `options?`) => `Promise`\<[`MsFileContentRangeResult`](../interfaces/MsFileContentRangeResult.md)\>
 
 Read up to 256 KiB from verified content while its download continues.
 
@@ -607,11 +529,117 @@ Read up to 256 KiB from verified content while its download continues.
 
 `Promise`\<\{ `status`: `"pending"` \| `"stopped"`; \} \| \{ `status`: `"end"`; `nodeId`: `string`; \} \| \{ `status`: `"available"`; `nodeId`: `string`; `blockLengths`: `number`[]; `content`: [`BinaryField`](../interfaces/BinaryField.md); \}\>
 
+## Constructors
+
+### Constructor
+
+> **new KeymasterConnectClient**(`options`): `KeymasterConnectClient`
+
+#### Parameters
+
+##### options
+
+[`KeymasterConnectOptions`](../interfaces/KeymasterConnectOptions.md)
+
+#### Returns
+
+`KeymasterConnectClient`
+
+## Methods
+
+### registerTools()
+
+> **registerTools**(`tools`, `options?`): `Promise`\<[`AiToolsRegistered`](../interfaces/AiToolsRegistered.md)\>
+
+Replace this connection's tool set. Empty array unregisters all tools. Re-register explicitly after reconnect.
+
+#### Parameters
+
+##### tools
+
+[`AiTool`](../interfaces/AiTool.md)[]
+
+##### options?
+
+`Pick`\<[`KeymasterRequestOptions`](../interfaces/KeymasterRequestOptions.md), `"signal"` \| `"timeoutMs"`\> = `{}`
+
+#### Returns
+
+`Promise`\<[`AiToolsRegistered`](../interfaces/AiToolsRegistered.md)\>
+
+***
+
+### paymentStatus()
+
+> **paymentStatus**(`params`, `options?`): `Promise`\<[`PaymentPayResult`](../interfaces/PaymentPayResult.md)\>
+
+#### Parameters
+
+##### params
+
+[`PaymentStatusParams`](../interfaces/PaymentStatusParams.md)
+
+##### options?
+
+[`KeymasterRequestOptions`](../interfaces/KeymasterRequestOptions.md)
+
+#### Returns
+
+`Promise`\<[`PaymentPayResult`](../interfaces/PaymentPayResult.md)\>
+
+## MSFile
+
+### msfile
+
+> `readonly` **msfile**: `object`
+
+Access files held in the wallet's local storage.
+
+#### import
+
+> **import**: (`params`, `options?`) => `Promise`\<\{ `seedHashHex`: `string`; \}\>
+
+Import a complete file.
+
+##### Parameters
+
+###### params
+
+[`MsFileImportParams`](../interfaces/MsFileImportParams.md)
+
+###### options?
+
+[`KeymasterRequestOptions`](../interfaces/KeymasterRequestOptions.md)
+
+##### Returns
+
+`Promise`\<\{ `seedHashHex`: `string`; \}\>
+
+#### read
+
+> **read**: (`seedHashHex`, `options?`) => `Promise`\<[`MsFileContentResult`](../interfaces/MsFileContentResult.md)\>
+
+Read a complete file from wallet storage by seed hash.
+
+##### Parameters
+
+###### seedHashHex
+
+`string`
+
+###### options?
+
+[`KeymasterRequestOptions`](../interfaces/KeymasterRequestOptions.md)
+
+##### Returns
+
+`Promise`\<[`MsFileContentResult`](../interfaces/MsFileContentResult.md)\>
+
 #### stat
 
 > **stat**: (`params`, `options?`) => `Promise`\<[`MsFileStatResult`](../interfaces/MsFileStatResult.md)\>
 
-Check availability in the wallet and at its configured suppliers.
+Check availability in the wallet's local storage.
 
 ##### Parameters
 
@@ -631,7 +659,7 @@ Check availability in the wallet and at its configured suppliers.
 
 > **readSeed**: (`params`, `options?`) => `Promise`\<[`MsFileReadResult`](../interfaces/MsFileReadResult.md)\>
 
-Read a MasterSeed from a specific source. The wallet handles any purchase.
+Read a MasterSeed from local storage. The wallet handles any purchase.
 
 ##### Parameters
 
@@ -651,7 +679,7 @@ Read a MasterSeed from a specific source. The wallet handles any purchase.
 
 > **readBlock**: (`params`, `options?`) => `Promise`\<[`MsFileReadResult`](../interfaces/MsFileReadResult.md)\>
 
-Read a single block from a specific source. The wallet handles any purchase.
+Read a single block from local storage. The wallet handles any purchase.
 
 ##### Parameters
 

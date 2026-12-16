@@ -4,4 +4,4 @@
 
 > `const` **MSFILE\_MAX\_HEADER\_BYTES**: `65536` = `65536`
 
-Frame / 内容硬上限。与 wire 规范一致，两层共同执行。
+内容硬上限。MSFile 只管理本地文件仓，本文件不再定义远端 wire 协议。

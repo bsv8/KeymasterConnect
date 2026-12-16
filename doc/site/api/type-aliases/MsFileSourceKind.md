@@ -2,6 +2,6 @@
 
 # Type Alias: MsFileSourceKind
 
-> **MsFileSourceKind** = `"local-bitfs"` \| `"remote-proxy"`
+> **MsFileSourceKind** = `"local-bitfs"`
 
-MSFile 来源类型；本地来源不经过 `/msfile/1.0.0`。
+MSFile 来源类型；只保留本地来源。

@@ -87,7 +87,7 @@ SDK 不提供 App 文件或对象存储接口。App 自行管理数据；独立 
 
 - `msfile.import({ fileName, content })` stores a file in the wallet and returns its Seed hash.
 - `msfile.read(seedHashHex)` reads a verified complete file from wallet storage.
-- `msfile.stat({ seedHashHex })` checks availability in the wallet and at configured suppliers.
+- `msfile.stat({ seedHashHex })` checks availability in the wallet's local storage.
 - `msfile.readSeed({ sourceId, seedHashHex })` and `msfile.readBlock({ sourceId, seedHashHex, blockHashHex })` read verified content from a selected source.
 
 ## BitFS

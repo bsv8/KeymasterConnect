@@ -66,8 +66,6 @@
 - [MsFileContentRangeResult](interfaces/MsFileContentRangeResult.md)
 - [MsFileStatAvailableEntry](interfaces/MsFileStatAvailableEntry.md)
 - [MsFileStatAbsentEntry](interfaces/MsFileStatAbsentEntry.md)
-- [MsFileStatDiscoveringEntry](interfaces/MsFileStatDiscoveringEntry.md)
-- [MsFileStatQuotedEntry](interfaces/MsFileStatQuotedEntry.md)
 - [MsFileStatNetworkErrorEntry](interfaces/MsFileStatNetworkErrorEntry.md)
 - [MsFileStatResult](interfaces/MsFileStatResult.md)
 - [MsFileSeedReadParams](interfaces/MsFileSeedReadParams.md)
@@ -147,9 +145,7 @@
 - [MsFileSourceKind](type-aliases/MsFileSourceKind.md)
 - [MsFileContentOpenParams](type-aliases/MsFileContentOpenParams.md)
 - [MsFileReadStatus](type-aliases/MsFileReadStatus.md)
-- [MsFileSupplierStat](type-aliases/MsFileSupplierStat.md)
-- [MsFileRemoteSourceStat](type-aliases/MsFileRemoteSourceStat.md)
-- [MsFileLocalSourceStat](type-aliases/MsFileLocalSourceStat.md)
+- [MsFileStatEntry](type-aliases/MsFileStatEntry.md)
 - [MsFileSourceStat](type-aliases/MsFileSourceStat.md)
 - [ProtocolErrorCode](type-aliases/ProtocolErrorCode.md)
 - [ProtocolEventName](type-aliases/ProtocolEventName.md)
@@ -176,7 +172,6 @@
 
 ## Variables
 
-- [MSFILE\_PROTOCOL\_ID](variables/MSFILE_PROTOCOL_ID.md)
 - [MSFILE\_MAX\_HEADER\_BYTES](variables/MSFILE_MAX_HEADER_BYTES.md)
 - [MSFILE\_MAX\_SEED\_BYTES](variables/MSFILE_MAX_SEED_BYTES.md)
 - [MSFILE\_MAX\_BLOCK\_BYTES](variables/MSFILE_MAX_BLOCK_BYTES.md)
