@@ -18,6 +18,7 @@
 | [`runGeneration`](#rungeneration) | `string` | Yes | — |
 | [`bindingId?`](#bindingid) | `string` | No | — |
 | [`signal`](#signal) | `AbortSignal` | Yes | — |
+| [`messageSnapshot`](#messagesnapshot) | `Readonly`\<`Record`\<`string`, `unknown`\>\> | Yes | 已验证业务报文的封包快照（JSON 可往返，不含 payloads 正文），供宿主活动记录。 |
 
 ## Type Parameters
 
@@ -84,3 +85,11 @@
 ### signal
 
 > `readonly` **signal**: `AbortSignal`
+
+***
+
+### messageSnapshot
+
+> `readonly` **messageSnapshot**: `Readonly`\<`Record`\<`string`, `unknown`\>\>
+
+已验证业务报文的封包快照（JSON 可往返，不含 payloads 正文），供宿主活动记录。

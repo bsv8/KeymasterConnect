@@ -284,7 +284,7 @@ inference.
 
 ##### M
 
-`M` *extends* `"identity.get"` \| `"intent.sign"` \| `"cipher.encrypt"` \| `"cipher.decrypt"` \| `"payment.pay"` \| `"payment.status"` \| `"payment.prepare"` \| `"payment.commit"` \| `"payment.cancel"` \| `"chain.get_height"` \| `"chain.list_script_history"` \| `"chain.get_transaction"` \| `"chain.get_transactions"` \| `"chain.list_script_unspent"` \| `"chain.broadcast"` \| `"application.key"` \| `"application.sign_message"` \| `"application.sign_payment"` \| `"bitfs.seller.status"` \| `"msfile.import"` \| `"msfile.content.read"` \| `"bitfs.purchase"` \| `"bitfs.purchase.status"` \| `"bitfs.purchase.open"` \| `"bitfs.purchase.price"` \| `"bitfs.purchase.range"` \| `"bitfs.streamseed.follow"` \| `"bitfs.streamseed.read"` \| `"domain.profiles"` \| `"domain.get_public_key"` \| `"connect.login"` \| `"connect.logout"` \| `"connect.launch"` \| `"channel.publish"` \| `"channel.subscription_set"` \| `"msfile.stat"` \| `"msfile.seed.read"` \| `"msfile.block.read"`
+`M` *extends* `"identity.get"` \| `"intent.sign"` \| `"cipher.encrypt"` \| `"cipher.decrypt"` \| `"payment.pay"` \| `"payment.status"` \| `"chain.get_height"` \| `"chain.list_script_history"` \| `"chain.get_transaction"` \| `"chain.get_transactions"` \| `"chain.list_script_unspent"` \| `"chain.broadcast"` \| `"application.key"` \| `"application.sign_message"` \| `"application.sign_payment"` \| `"bitfs.seller.status"` \| `"msfile.import"` \| `"msfile.content.read"` \| `"bitfs.purchase"` \| `"bitfs.purchase.status"` \| `"bitfs.purchase.open"` \| `"bitfs.purchase.price"` \| `"bitfs.purchase.range"` \| `"bitfs.streamseed.follow"` \| `"bitfs.streamseed.read"` \| `"domain.profiles"` \| `"domain.get_public_key"` \| `"connect.login"` \| `"connect.logout"` \| `"connect.launch"` \| `"channel.publish"` \| `"channel.subscription_set"` \| `"msfile.stat"` \| `"msfile.seed.read"` \| `"msfile.block.read"`
 
 #### Parameters
 
@@ -793,60 +793,6 @@ Read the current owner's compressed public key for a domain.
 > `readonly` **payment**: `object`
 
 按原业务 ID 只读查询付款状态，不自动重付或更换 ID。
-
-#### prepare
-
-> **prepare**: (`params`, `options?`) => `Promise`\<[`PaymentPrepareResult`](../type-aliases/PaymentPrepareResult.md)\>
-
-##### Parameters
-
-###### params
-
-[`PaymentPrepareParams`](../interfaces/PaymentPrepareParams.md)
-
-###### options?
-
-[`KeymasterRequestOptions`](../interfaces/KeymasterRequestOptions.md)
-
-##### Returns
-
-`Promise`\<[`PaymentPrepareResult`](../type-aliases/PaymentPrepareResult.md)\>
-
-#### commit
-
-> **commit**: (`params`, `options?`) => `Promise`\<[`PaymentPayResult`](../interfaces/PaymentPayResult.md)\>
-
-##### Parameters
-
-###### params
-
-[`PaymentCommitParams`](../interfaces/PaymentCommitParams.md)
-
-###### options?
-
-[`KeymasterRequestOptions`](../interfaces/KeymasterRequestOptions.md)
-
-##### Returns
-
-`Promise`\<[`PaymentPayResult`](../interfaces/PaymentPayResult.md)\>
-
-#### cancel
-
-> **cancel**: (`params`, `options?`) => `Promise`\<[`PaymentPayResult`](../interfaces/PaymentPayResult.md)\>
-
-##### Parameters
-
-###### params
-
-[`PaymentReservationParams`](../interfaces/PaymentReservationParams.md)
-
-###### options?
-
-[`KeymasterRequestOptions`](../interfaces/KeymasterRequestOptions.md)
-
-##### Returns
-
-`Promise`\<[`PaymentPayResult`](../interfaces/PaymentPayResult.md)\>
 
 #### status
 

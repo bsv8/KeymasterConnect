@@ -427,21 +427,39 @@ export interface CipherDecryptResult {
 export type P2pkhTransferAssetId = "bsv-mainnet" | "bsv-testnet";
 
 /* ============== payment.pay / payment.status ============== */
-/** Connect v1 输出支付：业务输出数组，顺序即链上顺序。 */
-export interface PaymentOutput {
+/** Connect v1 脚本输出：业务输出数组，顺序即链上顺序。 */
+export interface ScriptOutput {
     /** 聪，允许 0（数据输出）。必须为非负安全整数。 */
     amount: number;
     /** locking script hex；偶数长度 hex，允许空字符串（零长度锁定脚本）。 */
     script: string;
 }
 
+/** 脚本解释与展示用的输出形状（不含协议输出）。 */
+export type PaymentOutput = ScriptOutput;
+
+export type MapPublicationFormat = "text/plain" | "text/markdown" | "application/json";
+export type MapPublicationData =
+    | { type: "post"; format: MapPublicationFormat | "application/cbor"; content: string; father?: never }
+    | { type: "reply"; format: MapPublicationFormat; content: string; father: string };
+
+/** MAP 发布 v1 协议输出：钱包按完整交易模板原生附签，App 不传作者/摘要/签名位置。 */
+export interface MapPublicationOutput {
+    amount: 0;
+    protocol: "keymaster.map.publication";
+    version: 1;
+    data: MapPublicationData;
+}
+
+export type PaymentPayOutput = ScriptOutput | MapPublicationOutput;
+
 export type ConnectPaymentStatus = "pending" | "not_signed" | "signed_not_dispatched" | "unknown" | "failed" | "accepted" | "already_known";
 
 export interface PaymentPayParams {
-    /** 稳定幂等身份，1–128 字符。 */
+    /** 稳定幂等身份，1–128 ASCII 字符。 */
     clientRequestId: string;
-    /** 业务输出；非空，顺序即链上顺序，找零由钱包追加。 */
-    outputs: PaymentOutput[];
+    /** 业务输出；单个 MAP 协议输出或非空脚本输出数组，顺序即链上顺序，找零由钱包追加。 */
+    outputs: [MapPublicationOutput] | ScriptOutput[];
 }
 
 export interface PaymentReleaseSummary {
@@ -478,29 +496,6 @@ export interface ChainOutpoint {
     vout: number;
 }
 
-export interface PaymentDataSignature {
-    outputIndex: number;
-    offset: number;
-    prefixHex: string;
-    suffixHex: string;
-}
-
-export interface PaymentPrepareParams extends PaymentStatusParams {
-    outputs: PaymentOutput[];
-    dataSignature: PaymentDataSignature;
-}
-
-export type PaymentPrepareResult = PaymentPayResult & {
-    reservation?: { reservationId: string; inputs: ChainOutpoint[]; expiresAt: number };
-};
-
-export interface PaymentReservationParams extends PaymentStatusParams {
-    reservationId: string;
-}
-
-export interface PaymentCommitParams extends PaymentReservationParams {
-    signingObject: BinaryField;
-}
 
 export type ChainScriptHistoryParams = { script: string } & (
     { state: "confirmed"; fromHeight: number; toHeight: number; cursor?: string }
@@ -656,9 +651,6 @@ export const PROTOCOL_METHODS = [
     "cipher.decrypt",
     "payment.pay",
     "payment.status",
-    "payment.prepare",
-    "payment.commit",
-    "payment.cancel",
     "chain.get_height",
     "chain.list_script_history",
     "chain.get_transaction",
@@ -706,9 +698,6 @@ export interface MethodParamsMap {
     "cipher.decrypt": CipherDecryptParams;
     "payment.pay": PaymentPayParams;
     "payment.status": PaymentStatusParams;
-    "payment.prepare": PaymentPrepareParams;
-    "payment.commit": PaymentCommitParams;
-    "payment.cancel": PaymentReservationParams;
     "chain.get_height": {};
     "chain.list_script_history": ChainScriptHistoryParams;
     "chain.get_transaction": { txid: string; observedRawTxHex?: string };
@@ -756,9 +745,6 @@ export interface MethodResultMap {
     "cipher.decrypt": CipherDecryptResult;
     "payment.pay": PaymentPayResult;
     "payment.status": PaymentStatusResult;
-    "payment.prepare": PaymentPrepareResult;
-    "payment.commit": PaymentPayResult;
-    "payment.cancel": PaymentPayResult;
     "chain.get_height": ChainHeightResult;
     "chain.list_script_history": ChainScriptHistoryResult;
     "chain.get_transaction": ChainTransactionResult;

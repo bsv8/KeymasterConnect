@@ -1,4 +1,4 @@
-import { assertPaymentSignatureSlot, validateApplicationPurpose } from "./signing.js";
+import { validateApplicationPurpose } from "./signing.js";
 import * as P from "./protocol.js";
 
 import {
@@ -106,6 +106,43 @@ function validateDomainProfilesParams(params: Record<string, unknown>): P.Domain
 }
 
 /* ============== Connect v1 payment.pay / payment.status ============== */
+const MAP_FORMATS = new Set(["text/plain", "text/markdown", "application/json"]);
+const HASH64 = /^[0-9a-f]{64}$/u;
+
+function validateMapPublicationOutput(entry: unknown): P.MapPublicationOutput {
+    const item = expectObject(entry, "outputs[0]");
+    const allowed = ["amount", "protocol", "version", "data"];
+    for (const key of Object.keys(item))
+        if (!allowed.includes(key))
+            throw new ProtocolValidationError("invalid_request", "outputs[0] contains an unsupported field");
+    if (item.amount !== 0 || item.protocol !== "keymaster.map.publication" || item.version !== 1)
+        throw new ProtocolValidationError("invalid_request", "outputs[0] is not a supported MAP publication");
+    const data = expectObject(item.data, "outputs[0].data");
+    for (const key of Object.keys(data))
+        if (key !== "type" && key !== "format" && key !== "content" && key !== "father")
+            throw new ProtocolValidationError("invalid_request", "outputs[0].data contains an unsupported field");
+    const type = data.type;
+    const format = data.format;
+    const content = data.content;
+    if (typeof content !== "string" || !HASH64.test(content))
+        throw new ProtocolValidationError("invalid_request", "outputs[0].data.content must be a 64-character lowercase hex digest");
+    if (type === "post") {
+        if ("father" in data)
+            throw new ProtocolValidationError("invalid_request", "outputs[0].data.father is not allowed for post");
+        if (format !== "application/cbor" && !(typeof format === "string" && MAP_FORMATS.has(format)))
+            throw new ProtocolValidationError("invalid_request", "outputs[0].data.format is unsupported");
+        return { amount: 0, protocol: "keymaster.map.publication", version: 1, data: { type: "post", format: format as P.MapPublicationFormat | "application/cbor", content } };
+    }
+    if (type === "reply") {
+        if (typeof format !== "string" || !MAP_FORMATS.has(format))
+            throw new ProtocolValidationError("invalid_request", "outputs[0].data.format is unsupported");
+        if (typeof data.father !== "string" || !HASH64.test(data.father))
+            throw new ProtocolValidationError("invalid_request", "outputs[0].data.father must be a 64-character lowercase hex txid");
+        return { amount: 0, protocol: "keymaster.map.publication", version: 1, data: { type: "reply", format: format as P.MapPublicationFormat, content, father: data.father } };
+    }
+    throw new ProtocolValidationError("invalid_request", "outputs[0].data.type is unsupported");
+}
+
 function validatePaymentPayParams(raw: unknown): PaymentPayParams {
     const obj = expectObject(raw, "payment.pay params");
     const allowed = ["clientRequestId", "outputs"];
@@ -117,6 +154,12 @@ function validatePaymentPayParams(raw: unknown): PaymentPayParams {
         throw new ProtocolValidationError("invalid_request", "clientRequestId is invalid");
     if (!Array.isArray(obj.outputs) || obj.outputs.length === 0)
         throw new ProtocolValidationError("invalid_request", "outputs must be a non-empty array");
+    // 协议分支必须单独成立：任一协议字段出现即按 MAP v1 严格校验，禁止混合或降级为脚本。
+    if (obj.outputs.some(entry => entry !== null && typeof entry === "object" && "protocol" in entry)) {
+        if (obj.outputs.length !== 1)
+            throw new ProtocolValidationError("invalid_request", "MAP publication outputs must contain exactly one output");
+        return { clientRequestId, outputs: [validateMapPublicationOutput(obj.outputs[0])] };
+    }
     const outputs = obj.outputs.map((entry, index) => {
         const item = expectObject(entry, `outputs[${index}]`);
         for (const key of Object.keys(item))
@@ -173,29 +216,6 @@ function natural(value: unknown, field: string, max = Number.MAX_SAFE_INTEGER): 
 function applicationPurpose(value: unknown): string {
     try { return validateApplicationPurpose(expectString(value, "purpose")); }
     catch { throw new ProtocolValidationError("invalid_request", "Invalid application purpose"); }
-}
-
-function validatePrepare(obj: Record<string, unknown>): P.PaymentPrepareParams {
-    keys(obj, ["clientRequestId", "outputs", "dataSignature"]);
-    const { clientRequestId, outputs } = validatePaymentPayParams({ clientRequestId: obj.clientRequestId, outputs: obj.outputs });
-    const raw = expectObject(obj.dataSignature, "dataSignature");
-    keys(raw, ["outputIndex", "offset", "prefixHex", "suffixHex"]);
-    const dataSignature = {
-        outputIndex: natural(raw.outputIndex, "outputIndex"),
-        offset: natural(raw.offset, "offset"),
-        prefixHex: hex(raw.prefixHex, "prefixHex", /^(?:[0-9a-f]{2})*$/iu),
-        suffixHex: hex(raw.suffixHex, "suffixHex", /^(?:[0-9a-f]{2})*$/iu),
-    };
-    try { assertPaymentSignatureSlot(outputs, dataSignature); }
-    catch { throw new ProtocolValidationError("invalid_request", "Invalid payment signature slot"); }
-    return { clientRequestId, outputs, dataSignature };
-}
-
-function validateReservation(obj: Record<string, unknown>, commit: boolean): P.PaymentReservationParams | P.PaymentCommitParams {
-    keys(obj, commit ? ["clientRequestId", "reservationId", "signingObject"] : ["clientRequestId", "reservationId"]);
-    const params = validatePaymentStatusParams({ clientRequestId: obj.clientRequestId });
-    const reservationId = hex(obj.reservationId, "reservationId", /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu);
-    return { ...params, reservationId, ...(commit ? { signingObject: parseBinaryField(obj.signingObject, "signingObject") } : {}) };
 }
 
 function validateScriptHistory(obj: Record<string, unknown>): P.ChainScriptHistoryParams {
@@ -649,6 +669,7 @@ export function parseRequestMessage(raw: unknown, receiverIdentity: NetworkIdent
     if (value.v !== PROTOCOL_VERSION) throw new ProtocolValidationError("invalid_request", "Unsupported protocol version; update Connect SDK");
     if (value.type !== "request") throw new ProtocolValidationError("invalid_request", "Message type must be 'request'");
     const id = expectNonEmptyString(value.id, "Request id");
+    if (new TextEncoder().encode(id).length > 256) throw new ProtocolValidationError("invalid_request", "Request id exceeds 256 UTF-8 bytes");
     if (["networkIdentity", "walletPublicKeyHex"].some(field => field in value)) throw new ProtocolValidationError("invalid_request", "Wallet selectors have been removed");
     if (typeof value.method !== "string") throw new ProtocolValidationError("invalid_request", "Unknown method");
     if (value.method === "feepool.prepare" || value.method === "feepool.commit" || value.method === "p2pkh.transfer" || value.method === "payment.channel.register") throw new ProtocolValidationError("unsupported_scope", "Method is outside Connect v1 scope");
@@ -671,9 +692,6 @@ export function parseRequestMessage(raw: unknown, receiverIdentity: NetworkIdent
         case "cipher.decrypt": normalized = validateCipherDecryptParams(params); break;
         case "payment.pay": normalized = validatePaymentPayParams(params); break;
         case "payment.status": normalized = validatePaymentStatusParams(params); break;
-        case "payment.prepare": normalized = validatePrepare(params); break;
-        case "payment.commit": normalized = validateReservation(params, true); break;
-        case "payment.cancel": normalized = validateReservation(params, false); break;
         case "chain.get_height":
         case "bitfs.seller.status": keys(params, []); normalized = {}; break;
         case "chain.list_script_history": normalized = validateScriptHistory(params); break;

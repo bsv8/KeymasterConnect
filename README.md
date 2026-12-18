@@ -71,9 +71,11 @@ SDK 不提供 App 文件或对象存储接口。App 自行管理数据；独立 
 
 客户端页面卸载时，会发送带本次连接绑定的卸载通知，帮助钱包将刷新后的旧连接标记为结束；通知仅尽力发送，不恢复旧授权或重放业务。本包 0.1.8 已包含该通知。
 
-## Staged payments and application keys
+## Payments and application keys
 
-`client.payment.prepare` freezes outputs and returns reserved input outpoints. A data-signature template specifies a byte offset in one zero-value data output and a prefix and suffix around the deterministic CBOR input list. `paymentSigningObject` from `keymaster-connect/signing` assembles the bytes for `client.payment.commit`. The wallet approves and signs the staged payment. Cancel and status use the original request identifiers.
+Use `client.paymentPay({ clientRequestId, outputs })` for ordered script outputs or a single MAP publication. For a publication use one output with `amount: 0`, `protocol: "keymaster.map.publication"`, `version: 1` and `data` containing `type`, `format`, a lowercase 64-hex content reference and, for replies, `father`. The wallet signs the frozen transaction template and the inputs in one authorization flow. Query the original request with `client.paymentStatus({ clientRequestId })`.
+
+The SDK sends business messages as `{ message, payloads: ArrayBuffer[] }`. Use the official client and receiver together. Control frames remain separate. The wire version is v1. The Go module `github.com/bsv8/KeymasterConnect/go` implements the same identity, login-proof and intent envelopes as `keymaster-connect/signing`. Both packages use release 0.8.0. Check the purpose, origin, network and application-specific challenge or content digest after parsing and verifying a proof.
 
 `client.application.getPublicKey(purpose)` returns the wallet's public key for the requested purpose. `signMessage({ purpose, message })` uses a domain-separated message digest. `signPayment({ purpose, inputs, address, feeSatoshis, rawTxHex })` approves and signs a transaction spending P2PK outputs for that purpose and returns the exact signed bytes. The private key stays inside the wallet. Clients using the same wallet and purpose share the same key and need wallet approval for each signature or payment.
 

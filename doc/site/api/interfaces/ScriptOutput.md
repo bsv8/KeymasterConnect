@@ -1,8 +1,8 @@
-[keymaster-connect](../index.md) / PaymentOutput
+[keymaster-connect](../index.md) / ScriptOutput
 
-# Interface: PaymentOutput
+# Interface: ScriptOutput
 
-Connect v1 输出支付：业务输出数组，顺序即链上顺序。
+Connect v1 脚本输出：业务输出数组，顺序即链上顺序。
 
 ## Properties overview
 

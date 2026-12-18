@@ -2,3 +2,4 @@
 export * from "../src/index.js";
 export * from "../src/server.js";
 export * from "../src/script.js";
+export * from "../src/signing.js";

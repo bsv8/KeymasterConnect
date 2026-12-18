@@ -1,4 +1,5 @@
 import { AiToolClient } from "./toolClient.js";
+import { encodePacket, decodePacket, isConnectPacket } from "./binary.js";
 import { readOwnPublicationRecord } from "./internal/publicationProof.js";
 import type { AiTool, AiToolsRegistered } from "./tools.js";
 import {
@@ -343,8 +344,8 @@ export class KeymasterConnectClient {
         throw error;
       }
       const requestId = options.requestId ?? this.environment.randomUUID();
-      if (!requestId || this.pending.has(requestId)) {
-        throw new TypeError("requestId must be non-empty and unique among pending requests");
+      if (!requestId || new TextEncoder().encode(requestId).length > 256 || this.pending.has(requestId)) {
+        throw new TypeError("requestId must be 1–256 UTF-8 bytes and unique among pending requests");
       }
       const timeoutMs = positiveNumber(options.timeoutMs ?? this.options.requestTimeoutMs, "timeoutMs");
 
@@ -375,14 +376,15 @@ export class KeymasterConnectClient {
         });
 
         try {
-          target.postMessage({
+          const packet = encodePacket({
             v: PROTOCOL_VERSION,
             type: "request",
             ...(!establishing ? { bindingId: this.bindingId } : {}),
             id: requestId,
             method,
             params: effectiveParams
-          }, this.targetOrigin);
+          } as unknown as Record<string, unknown>, method, "request");
+          target.postMessage(packet, this.targetOrigin);
         } catch (cause) {
           this.deletePending(requestId);
           const error = new KeymasterTransportError("send_failed", errorMessage(cause, "Unable to send Keymaster request"));
@@ -475,9 +477,6 @@ export class KeymasterConnectClient {
 
   /** 按原业务 ID 只读查询付款状态，不自动重付或更换 ID。 */
   readonly payment = {
-    prepare: (params: MethodParams<"payment.prepare">, options?: KeymasterRequestOptions) => this.request("payment.prepare", params, options),
-    commit: (params: MethodParams<"payment.commit">, options?: KeymasterRequestOptions) => this.request("payment.commit", params, options),
-    cancel: (params: MethodParams<"payment.cancel">, options?: KeymasterRequestOptions) => this.request("payment.cancel", params, options),
     status: (params: PaymentStatusParams, options?: KeymasterRequestOptions) => this.paymentStatus(params, options),
   };
 
@@ -665,13 +664,44 @@ export class KeymasterConnectClient {
 
   private readonly handleMessage = (event: MessageEvent): void => {
     if (!this.sessionWindow || event.origin !== this.targetOrigin || event.source !== this.sessionWindow) return;
-    const value = event.data as Record<string, unknown> | null;
-    if (!value || typeof value.type !== "string") return;
-    if (value.v !== PROTOCOL_VERSION) {
-      if (value.type === "ready" || value.type === "result") this.disconnect(new KeymasterTransportError("unsupported_protocol", "Incompatible Keymaster protocol version"));
+    const rawData = event.data as Record<string, unknown> | null;
+    if (!rawData || typeof rawData !== "object") return;
+
+    // 业务结果与事件只接受封包 { message, payloads }；控制帧与工具协议保持裸帧约定。
+    if (isConnectPacket(rawData)) {
+      const packetMessage = rawData.message as Record<string, unknown>;
+      if (packetMessage.v !== PROTOCOL_VERSION) {
+        if (packetMessage.type === "result") this.disconnect(new KeymasterTransportError("unsupported_protocol", "Incompatible Keymaster protocol version"));
+        return;
+      }
+      if (packetMessage.type === "event" && typeof packetMessage.event === "string") {
+        let decoded: Record<string, unknown>;
+        try { decoded = decodePacket(rawData, packetMessage.event, "event"); } catch { return; }
+        this.handleDecodedEvent(decoded);
+        return;
+      }
+      if (packetMessage.type === "result" && typeof packetMessage.id === "string" && typeof packetMessage.ok === "boolean") {
+        const pendingForDecode = this.pending.get(packetMessage.id);
+        if (!pendingForDecode) return;
+        let decoded: Record<string, unknown>;
+        try { decoded = decodePacket(rawData, pendingForDecode.method, "result"); }
+        catch {
+          this.deletePending(packetMessage.id);
+          pendingForDecode.reject(new KeymasterProtocolError("invalid_request", "Malformed Keymaster result packet"));
+          return;
+        }
+        this.handleDecodedResult(decoded);
+        return;
+      }
       return;
     }
 
+    const value = rawData;
+    if (typeof value.type !== "string") return;
+    if (value.v !== PROTOCOL_VERSION) {
+      if (value.type === "ready") this.disconnect(new KeymasterTransportError("unsupported_protocol", "Incompatible Keymaster protocol version"));
+      return;
+    }
     if (this.aiTools.handle(value)) return;
     if (value.type === "ready") {
       if (this.mode === "popup" && this.readyPromise) this.finishReady();
@@ -687,30 +717,41 @@ export class KeymasterConnectClient {
       this.disconnect(revokedError);
       return;
     }
-    if (value.type === "event") {
-      // 只投递当前公开契约中的事件，避免已删除能力仍透传给 App。
-      if (value.event !== "channel.message_received" && value.event !== "chain.height_changed") return;
-      try { if (!this.identityValue || value.bindingId !== this.bindingId || !sameNetworkIdentity(this.identityValue, validateNetworkIdentity(value.networkIdentity))) return; } catch { return; }
-      if (value.event === "chain.height_changed") {
-        const next = parseChainHeight(value.data);
-        if (!next || (next.height === this.chainHeight?.height && next.blockHash === this.chainHeight.blockHash)) return;
-        this.chainHeight = next;
-        for (const handler of [...this.heightListeners]) {
-          if (this.bindingId !== value.bindingId) return;
-          if (this.heightListeners.has(handler)) this.notifyHeight(handler, next);
-        }
-        if (this.bindingId !== value.bindingId) return;
+    // 裸业务结果帧属于旧协议：拒绝并终结对应等待，不按结果处理。
+    if (value.type === "result" && typeof value.id === "string") {
+      const pending = this.pending.get(value.id);
+      if (pending) {
+        this.deletePending(value.id);
+        pending.reject(new KeymasterProtocolError("invalid_request", "Unpacketized Keymaster result rejected"));
       }
-      try {
-        this.options.onEvent?.(event.data as ProtocolEventMessage);
-      } catch {
-        // Consumer callbacks do not own the transport event loop.
-      }
-      return;
     }
-    if (value.type !== "result" || typeof value.id !== "string" || typeof value.ok !== "boolean") return;
+    return;
+  };
 
-    const result = event.data as ProtocolResultMessage;
+  private handleDecodedEvent(value: Record<string, unknown>): void {
+    // 只投递当前公开契约中的事件，避免已删除能力仍透传给 App。
+    if (value.event !== "channel.message_received" && value.event !== "chain.height_changed") return;
+    try { if (!this.identityValue || value.bindingId !== this.bindingId || !sameNetworkIdentity(this.identityValue, validateNetworkIdentity(value.networkIdentity))) return; } catch { return; }
+    if (value.event === "chain.height_changed") {
+      const next = parseChainHeight(value.data);
+      if (!next || (next.height === this.chainHeight?.height && next.blockHash === this.chainHeight.blockHash)) return;
+      this.chainHeight = next;
+      for (const handler of [...this.heightListeners]) {
+        if (this.bindingId !== value.bindingId) return;
+        if (this.heightListeners.has(handler)) this.notifyHeight(handler, next);
+      }
+      if (this.bindingId !== value.bindingId) return;
+    }
+    try {
+      this.options.onEvent?.(value as unknown as ProtocolEventMessage);
+    } catch {
+      // Consumer callbacks do not own the transport event loop.
+    }
+  }
+
+  private handleDecodedResult(value: Record<string, unknown>): void {
+    if (typeof value.id !== "string" || typeof value.ok !== "boolean") return;
+    const result = value as unknown as ProtocolResultMessage;
     const pending = this.pending.get(result.id);
     if (!pending) return;
     this.deletePending(result.id);
@@ -746,7 +787,7 @@ export class KeymasterConnectClient {
     } catch (error) {
       pending.reject(new KeymasterProtocolError("invalid_request", errorMessage(error, "Invalid connection result")));
     }
-  };
+  }
 
   private isConnected(): boolean {
     return this.stateValue === "connected" && !!this.sessionWindow && !isWindowClosed(this.sessionWindow);

@@ -5,11 +5,14 @@ import {
   type ProtocolError, type ProtocolResultMessage, type ProtocolEventPayload, type ProtocolReadyMessage, type ProtocolClosingMessage,
 } from "./protocol.js";
 import { parseRequestMessage, parseCancelMessage, ProtocolValidationError, assertOriginMatches } from "./validation.js";
+import { encodePacket, decodePacket, isConnectPacket } from "./binary.js";
 export * from "./validation.js";
 export * from "./internal/origin.js";
 export * from "./tools.js";
 export * from "./toolReceiver.js";
 export type { ProtocolEventPayload } from "./protocol.js";
+export { encodePacket, decodePacket, isConnectPacket } from "./binary.js";
+export type { ConnectPacket, PayloadRef, ConnectPacketDirection } from "./binary.js";
 
 /** 窗口对象只作为消息源身份与发送目标；不读取跨源页面内容。 */
 export interface ConnectPeer { postMessage(message: unknown, targetOrigin: string): void; readonly closed?: boolean; }
@@ -25,7 +28,10 @@ export interface ConnectReceiverOptions {
   lifecycle(): ReceiverLifecycle;
   /** 首次建立连接时读取真实钱包身份；不得从请求参数取值。 */
   identity(): Promise<NetworkIdentity>;
-  send?(target: ConnectPeer, origin: string, message: ProtocolResultMessage): void;
+  /** 接收已封包的业务结果包（{ message, payloads }）；控制帧不走此回调。 */
+  send?(target: ConnectPeer, origin: string, message: unknown): void;
+  /** 观察实际发出的已验证报文快照（不含负载正文）；观察者失败不影响发送。 */
+  onMessageSent?(info: { kind: "result" | "event"; context: ReceiverRequest | null; target: ConnectPeer; origin: string; message: Record<string, unknown> }): void;
   control?(target: ConnectPeer, message: ProtocolReadyMessage | ProtocolClosingMessage): void;
   randomUUID?(): string;
 }
@@ -41,6 +47,8 @@ export interface ReceiverRequest<M extends ProtocolMethod = ProtocolMethod> {
   readonly runGeneration: string;
   readonly bindingId?: string;
   readonly signal: AbortSignal;
+  /** 已验证业务报文的封包快照（JSON 可往返，不含 payloads 正文），供宿主活动记录。 */
+  readonly messageSnapshot: Readonly<Record<string, unknown>>;
 }
 interface Binding { id: string; origin: string; identity: NetworkIdentity; walletGeneration: string; runGeneration: string; }
 interface Pending { context: ReceiverRequest; abort: AbortController; }
@@ -79,8 +87,10 @@ export class KeymasterConnectReceiver {
   /** 校验并签发请求上下文。重复在途 ID 被忽略；非法可信请求返回标准错误。 */
   async accept(event: ReceiverMessage): Promise<ReceiverRequest | null> {
     if (!this.isAllowedPeer(event)) return null;
-    const raw = event.data as Record<string, unknown> | null;
-    if (!raw || typeof raw !== "object" || raw.type !== "request") return null;
+    // 硬切换：业务请求只接受封包 { message, payloads }；裸报文直接拒绝，不执行也不回复。
+    if (!isConnectPacket(event.data)) return null;
+    const raw = event.data.message as Record<string, unknown>;
+    if (raw.type !== "request") return null;
     // 重复 ID 不能借非法参数生成第二条错误响应并截断原请求的等待。
     if (typeof raw.id === "string" && this.pending.get(event.source)?.has(raw.id)) return null;
     try {
@@ -97,7 +107,11 @@ export class KeymasterConnectReceiver {
       const identity = establishing ? validateNetworkIdentity(await this.options.identity()) : binding!.identity;
       const after = this.options.lifecycle();
       if (receiverEpoch !== this.epoch || before.walletGeneration !== after.walletGeneration || before.runGeneration !== after.runGeneration || !this.isAllowedPeer(event)) throw new ProtocolValidationError("connection_expired", "Wallet changed during connection");
-      const parsed = parseRequestMessage(raw, identity);
+      const methodHint = typeof raw.method === "string" ? raw.method : undefined;
+      let decoded: Record<string, unknown>;
+      try { decoded = decodePacket(event.data, methodHint, "request"); }
+      catch (cause) { throw new ProtocolValidationError("invalid_request", cause instanceof Error && cause.message ? cause.message : "Invalid packet payloads"); }
+      const parsed = parseRequestMessage(decoded, identity);
       if (parsed.method === "identity.get" || parsed.method === "intent.sign") assertOriginMatches((parsed.params as { aud: string }).aud, event.origin);
       let requests = this.pending.get(event.source!);
       if (requests?.has(parsed.id)) return null;
@@ -105,13 +119,13 @@ export class KeymasterConnectReceiver {
       const abort = new AbortController();
       const context: ReceiverRequest = Object.freeze({ ...parsed, source: event.source!, origin: event.origin,
         networkIdentity: identity, walletGeneration: before.walletGeneration, runGeneration: before.runGeneration,
-        bindingId: establishing ? undefined : binding!.id, signal: abort.signal });
+        bindingId: establishing ? undefined : binding!.id, signal: abort.signal, messageSnapshot: Object.freeze(structuredClone(raw)) });
       this.isAllowedPeer(event, true);
       requests.set(parsed.id, { context, abort });
       return context;
     } catch (error) {
       const failure = error instanceof ProtocolValidationError ? error : new ProtocolValidationError("internal_error", "Wallet identity could not be read");
-      if (typeof raw.id === "string" && raw.id && this.isAllowedPeer(event)) this.send(event.source!, event.origin, { v: PROTOCOL_VERSION, type: "result", id: raw.id, ok: false, error: { code: failure.code, message: failure.message } });
+      if (typeof raw.id === "string" && raw.id && this.isAllowedPeer(event)) this.send(event.source!, event.origin, { v: PROTOCOL_VERSION, type: "result", id: raw.id, ok: false, error: { code: failure.code, message: failure.message } }, typeof raw.method === "string" ? raw.method : undefined, null);
       return null;
     }
   }
@@ -155,14 +169,14 @@ export class KeymasterConnectReceiver {
     }
     this.finish(context);
     if (context.method === "connect.logout") this.bindings.delete(context.source);
-    this.send(context.source, context.origin, { v: PROTOCOL_VERSION, type: "result", id: context.id, ok: true, networkIdentity: context.networkIdentity, bindingId: bindingId!, result: publicResult });
+    this.send(context.source, context.origin, { v: PROTOCOL_VERSION, type: "result", id: context.id, ok: true, networkIdentity: context.networkIdentity, bindingId: bindingId!, result: publicResult }, context.method, context);
   }
 
   /** 失败仍属于原请求；不额外生成取消响应，不误撤销同窗口后来建立的新绑定。 */
   replyError(context: ReceiverRequest, error: ProtocolError): void {
     if (this.pending.get(context.source)?.get(context.id)?.context !== context) return;
     this.finish(context);
-    this.send(context.source, context.origin, { v: PROTOCOL_VERSION, type: "result", id: context.id, ok: false, networkIdentity: context.networkIdentity, error });
+    this.send(context.source, context.origin, { v: PROTOCOL_VERSION, type: "result", id: context.id, ok: false, networkIdentity: context.networkIdentity, error }, context.method, context);
   }
 
   /** 事件只给当前有效绑定添加接收端上下文；业务发布者不能自报绑定/钱包身份。 */
@@ -170,7 +184,12 @@ export class KeymasterConnectReceiver {
     const binding = this.bindings.get(target);
     const lifecycle = this.options.lifecycle();
     if (!binding || binding.origin !== origin || binding.walletGeneration !== lifecycle.walletGeneration || binding.runGeneration !== lifecycle.runGeneration || !this.isAllowedPeer({ source: target, origin, data: null })) return;
-    try { target.postMessage({ ...event, networkIdentity: binding.identity, bindingId: binding.id }, origin); } catch { /* 窗口退出不重试推送。 */ }
+    try {
+      const full = { ...event, networkIdentity: binding.identity, bindingId: binding.id };
+      const packet = encodePacket(full as unknown as Record<string, unknown>, event.event, "event");
+      target.postMessage(packet, origin);
+      this.observeMessage("event", null, target, origin, packet.message);
+    } catch { /* 窗口退出不重试推送。 */ }
   }
 
   /** 只读核对现存瞬时绑定，不创建新连接。 */
@@ -211,7 +230,16 @@ export class KeymasterConnectReceiver {
     requests?.delete(context.id); if (!requests?.size) this.pending.delete(context.source);
   }
   /** 精确 origin 回复，窗口退出时不重试，不能据发送成功宣告业务提交成功。 */
-  private send(target: ConnectPeer, origin: string, message: ProtocolResultMessage): void {
-    try { if (target.closed) return; if (this.options.send) this.options.send(target, origin, message); else target.postMessage(message, origin); } catch { /* 业务责任不因传输失败消失。 */ }
+  private send(target: ConnectPeer, origin: string, message: ProtocolResultMessage, method?: string, context: ReceiverRequest | null = null): void {
+    try {
+      if (target.closed) return;
+      const packet = encodePacket(message as unknown as Record<string, unknown>, method ?? "", "result");
+      this.observeMessage("result", context, target, origin, packet.message);
+      if (this.options.send) this.options.send(target, origin, packet); else target.postMessage(packet, origin);
+    } catch { /* 业务责任不因传输失败消失。 */ }
+  }
+
+  private observeMessage(kind: "result" | "event", context: ReceiverRequest | null, target: ConnectPeer, origin: string, message: Record<string, unknown>): void {
+    try { this.options.onMessageSent?.({ kind, context, target, origin, message }); } catch { /* 观察者不得改变发送与业务责任。 */ }
   }
 }

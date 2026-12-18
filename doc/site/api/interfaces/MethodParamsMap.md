@@ -15,9 +15,6 @@
 | [`cipher.decrypt`](#cipherdecrypt) | [`CipherDecryptParams`](CipherDecryptParams.md) | Yes | — |
 | [`payment.pay`](#paymentpay) | [`PaymentPayParams`](PaymentPayParams.md) | Yes | — |
 | [`payment.status`](#paymentstatus) | [`PaymentStatusParams`](PaymentStatusParams.md) | Yes | — |
-| [`payment.prepare`](#paymentprepare) | [`PaymentPrepareParams`](PaymentPrepareParams.md) | Yes | — |
-| [`payment.commit`](#paymentcommit) | [`PaymentCommitParams`](PaymentCommitParams.md) | Yes | — |
-| [`payment.cancel`](#paymentcancel) | [`PaymentReservationParams`](PaymentReservationParams.md) | Yes | — |
 | [`chain.get_height`](#chainget-height) | `object` | Yes | — |
 | [`chain.list_script_history`](#chainlist-script-history) | [`ChainScriptHistoryParams`](../type-aliases/ChainScriptHistoryParams.md) | Yes | — |
 | [`chain.get_transaction`](#chainget-transaction) | `object` | Yes | — |
@@ -83,24 +80,6 @@
 ### payment.status
 
 > **payment.status**: [`PaymentStatusParams`](PaymentStatusParams.md)
-
-***
-
-### payment.prepare
-
-> **payment.prepare**: [`PaymentPrepareParams`](PaymentPrepareParams.md)
-
-***
-
-### payment.commit
-
-> **payment.commit**: [`PaymentCommitParams`](PaymentCommitParams.md)
-
-***
-
-### payment.cancel
-
-> **payment.cancel**: [`PaymentReservationParams`](PaymentReservationParams.md)
 
 ***
 

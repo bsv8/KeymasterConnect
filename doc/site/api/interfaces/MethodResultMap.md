@@ -12,9 +12,6 @@
 | [`cipher.decrypt`](#cipherdecrypt) | [`CipherDecryptResult`](CipherDecryptResult.md) | Yes | — |
 | [`payment.pay`](#paymentpay) | [`PaymentPayResult`](PaymentPayResult.md) | Yes | — |
 | [`payment.status`](#paymentstatus) | [`PaymentPayResult`](PaymentPayResult.md) | Yes | — |
-| [`payment.prepare`](#paymentprepare) | [`PaymentPrepareResult`](../type-aliases/PaymentPrepareResult.md) | Yes | — |
-| [`payment.commit`](#paymentcommit) | [`PaymentPayResult`](PaymentPayResult.md) | Yes | — |
-| [`payment.cancel`](#paymentcancel) | [`PaymentPayResult`](PaymentPayResult.md) | Yes | — |
 | [`chain.get_height`](#chainget-height) | [`ChainHeightResult`](ChainHeightResult.md) | Yes | — |
 | [`chain.list_script_history`](#chainlist-script-history) | [`ChainScriptHistoryResult`](ChainScriptHistoryResult.md) | Yes | — |
 | [`chain.get_transaction`](#chainget-transaction) | [`ChainTransactionResult`](../type-aliases/ChainTransactionResult.md) | Yes | — |
@@ -80,24 +77,6 @@
 ### payment.status
 
 > **payment.status**: [`PaymentPayResult`](PaymentPayResult.md)
-
-***
-
-### payment.prepare
-
-> **payment.prepare**: [`PaymentPrepareResult`](../type-aliases/PaymentPrepareResult.md)
-
-***
-
-### payment.commit
-
-> **payment.commit**: [`PaymentPayResult`](PaymentPayResult.md)
-
-***
-
-### payment.cancel
-
-> **payment.cancel**: [`PaymentPayResult`](PaymentPayResult.md)
 
 ***
 

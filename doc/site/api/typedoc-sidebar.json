@@ -54,6 +54,18 @@
         "link": "/api/functions/binaryToText.md"
       },
       {
+        "text": "encodePacket",
+        "link": "/api/functions/encodePacket.md"
+      },
+      {
+        "text": "decodePacket",
+        "link": "/api/functions/decodePacket.md"
+      },
+      {
+        "text": "isConnectPacket",
+        "link": "/api/functions/isConnectPacket.md"
+      },
+      {
         "text": "createKeymasterConnect",
         "link": "/api/functions/createKeymasterConnect.md"
       },
@@ -108,6 +120,54 @@
       {
         "text": "isEstablishing",
         "link": "/api/functions/isEstablishing.md"
+      },
+      {
+        "text": "validateApplicationPurpose",
+        "link": "/api/functions/validateApplicationPurpose.md"
+      },
+      {
+        "text": "applicationKeyTweak",
+        "link": "/api/functions/applicationKeyTweak.md"
+      },
+      {
+        "text": "applicationPublicKey",
+        "link": "/api/functions/applicationPublicKey.md"
+      },
+      {
+        "text": "applicationMessageDigest",
+        "link": "/api/functions/applicationMessageDigest.md"
+      },
+      {
+        "text": "buildMapPublicationScript",
+        "link": "/api/functions/buildMapPublicationScript.md"
+      },
+      {
+        "text": "parseMapPublicationScript",
+        "link": "/api/functions/parseMapPublicationScript.md"
+      },
+      {
+        "text": "buildMapTemplate",
+        "link": "/api/functions/buildMapTemplate.md"
+      },
+      {
+        "text": "mapPublicationDigest",
+        "link": "/api/functions/mapPublicationDigest.md"
+      },
+      {
+        "text": "restoreMapTemplate",
+        "link": "/api/functions/restoreMapTemplate.md"
+      },
+      {
+        "text": "verifyMapPublication",
+        "link": "/api/functions/verifyMapPublication.md"
+      },
+      {
+        "text": "decodeConnectEnvelope",
+        "link": "/api/functions/decodeConnectEnvelope.md"
+      },
+      {
+        "text": "verifyConnectEnvelopeSignature",
+        "link": "/api/functions/verifyConnectEnvelopeSignature.md"
       },
       {
         "text": "assertToolJson",
@@ -167,6 +227,14 @@
     "text": "Interfaces",
     "collapsed": true,
     "items": [
+      {
+        "text": "PayloadRef",
+        "link": "/api/interfaces/PayloadRef.md"
+      },
+      {
+        "text": "ConnectPacket",
+        "link": "/api/interfaces/ConnectPacket.md"
+      },
       {
         "text": "DomainQueryOptions",
         "link": "/api/interfaces/DomainQueryOptions.md"
@@ -324,8 +392,12 @@
         "link": "/api/interfaces/CipherDecryptResult.md"
       },
       {
-        "text": "PaymentOutput",
-        "link": "/api/interfaces/PaymentOutput.md"
+        "text": "ScriptOutput",
+        "link": "/api/interfaces/ScriptOutput.md"
+      },
+      {
+        "text": "MapPublicationOutput",
+        "link": "/api/interfaces/MapPublicationOutput.md"
       },
       {
         "text": "PaymentPayParams",
@@ -346,22 +418,6 @@
       {
         "text": "ChainOutpoint",
         "link": "/api/interfaces/ChainOutpoint.md"
-      },
-      {
-        "text": "PaymentDataSignature",
-        "link": "/api/interfaces/PaymentDataSignature.md"
-      },
-      {
-        "text": "PaymentPrepareParams",
-        "link": "/api/interfaces/PaymentPrepareParams.md"
-      },
-      {
-        "text": "PaymentReservationParams",
-        "link": "/api/interfaces/PaymentReservationParams.md"
-      },
-      {
-        "text": "PaymentCommitParams",
-        "link": "/api/interfaces/PaymentCommitParams.md"
       },
       {
         "text": "ChainScriptHistoryResult",
@@ -488,6 +544,26 @@
         "link": "/api/interfaces/ReceiverRequest.md"
       },
       {
+        "text": "ParsedMapPublication",
+        "link": "/api/interfaces/ParsedMapPublication.md"
+      },
+      {
+        "text": "MapTemplateInput",
+        "link": "/api/interfaces/MapTemplateInput.md"
+      },
+      {
+        "text": "MapTemplateOutput",
+        "link": "/api/interfaces/MapTemplateOutput.md"
+      },
+      {
+        "text": "MapTemplateTx",
+        "link": "/api/interfaces/MapTemplateTx.md"
+      },
+      {
+        "text": "ConnectEnvelope",
+        "link": "/api/interfaces/ConnectEnvelope.md"
+      },
+      {
         "text": "AiToolReceiverOptions",
         "link": "/api/interfaces/AiToolReceiverOptions.md"
       },
@@ -513,6 +589,10 @@
     "text": "Type Aliases",
     "collapsed": true,
     "items": [
+      {
+        "text": "ConnectPacketDirection",
+        "link": "/api/type-aliases/ConnectPacketDirection.md"
+      },
       {
         "text": "KeymasterConnectMode",
         "link": "/api/type-aliases/KeymasterConnectMode.md"
@@ -582,16 +662,28 @@
         "link": "/api/type-aliases/P2pkhTransferAssetId.md"
       },
       {
+        "text": "PaymentOutput",
+        "link": "/api/type-aliases/PaymentOutput.md"
+      },
+      {
+        "text": "MapPublicationFormat",
+        "link": "/api/type-aliases/MapPublicationFormat.md"
+      },
+      {
+        "text": "MapPublicationData",
+        "link": "/api/type-aliases/MapPublicationData.md"
+      },
+      {
+        "text": "PaymentPayOutput",
+        "link": "/api/type-aliases/PaymentPayOutput.md"
+      },
+      {
         "text": "ConnectPaymentStatus",
         "link": "/api/type-aliases/ConnectPaymentStatus.md"
       },
       {
         "text": "PaymentStatusResult",
         "link": "/api/type-aliases/PaymentStatusResult.md"
-      },
-      {
-        "text": "PaymentPrepareResult",
-        "link": "/api/type-aliases/PaymentPrepareResult.md"
       },
       {
         "text": "ChainScriptHistoryParams",
@@ -650,6 +742,10 @@
         "link": "/api/type-aliases/ReceiverPeerPolicy.md"
       },
       {
+        "text": "ConnectEnvelopePurpose",
+        "link": "/api/type-aliases/ConnectEnvelopePurpose.md"
+      },
+      {
         "text": "AiToolMessage",
         "link": "/api/type-aliases/AiToolMessage.md"
       }
@@ -702,6 +798,26 @@
       {
         "text": "PROTOCOL_METHODS",
         "link": "/api/variables/PROTOCOL_METHODS.md"
+      },
+      {
+        "text": "MAP_PUBLICATION_PROTOCOL",
+        "link": "/api/variables/MAP_PUBLICATION_PROTOCOL.md"
+      },
+      {
+        "text": "MAP_PUBLICATION_VERSION",
+        "link": "/api/variables/MAP_PUBLICATION_VERSION.md"
+      },
+      {
+        "text": "MAP_SIGNATURE_PLACEHOLDER",
+        "link": "/api/variables/MAP_SIGNATURE_PLACEHOLDER.md"
+      },
+      {
+        "text": "CONNECT_ENVELOPE_DOMAIN",
+        "link": "/api/variables/CONNECT_ENVELOPE_DOMAIN.md"
+      },
+      {
+        "text": "CONNECT_ENVELOPE_PURPOSES",
+        "link": "/api/variables/CONNECT_ENVELOPE_PURPOSES.md"
       },
       {
         "text": "AI_TOOLS_MAX_JSON_CHARS",

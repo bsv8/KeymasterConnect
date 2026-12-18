@@ -1,6 +1,6 @@
 {
   "name": "keymaster-connect",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Keymaster Connect v1 的独立客户端与接收端协议栈",
   "type": "module",
   "repository": {
@@ -65,7 +65,8 @@
   },
   "dependencies": {
     "@noble/curves": "^2.2.0",
-    "@noble/hashes": "^2.2.0"
+    "@noble/hashes": "^2.2.0",
+    "cborg": "5.1.6"
   },
   "engines": {
     "node": ">=20.19"

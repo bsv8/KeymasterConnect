@@ -10,7 +10,7 @@
 
 ### outputs
 
-[`PaymentOutput`](../interfaces/PaymentOutput.md)[]
+[`ScriptOutput`](../interfaces/ScriptOutput.md)[]
 
 ## Returns
 
