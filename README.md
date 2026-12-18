@@ -2,10 +2,11 @@
 
 Keymaster Connect v1 的独立生产协议栈，包含 Client、公开契约和 Receiver，不依赖钱包源码或 WebLoom。
 
-无 scope 的 `keymaster-connect`，本包版本为 **0.5.0**，包含完整应用发布证明、带挑战码的显式登录／启动、链尖订阅与批量交易查询、可恢复 MSFile 读取及 StreamSeed 直播跟随与节点读取；wire 始终保持 v1。安装：
+无 scope 的 `keymaster-connect`，本包版本为 **0.8.0**，包含完整应用发布证明、带挑战码的显式登录／启动、链尖订阅与批量交易查询、可恢复 MSFile 读取及 StreamSeed 直播跟随与节点读取；wire 始终保持 v1。安装：
 
 ```sh
-pnpm add --save-exact keymaster-connect@0.5.0
+pnpm add --save-exact keymaster-connect@0.8.0
+go get github.com/bsv8/KeymasterConnect/go@v0.8.0
 ```
 
 支持钱包内嵌 iframe、钱包打开 App（appView）和 App 主动打开完整钱包（popup，默认）。App 主动连接打开完整钱包根页面 `/`，不打开独立协议页；错误和超时不关闭钱包窗口。完整说明见 [App 主动打开钱包](doc/site/concepts/popup-mode.md)。
@@ -69,7 +70,7 @@ import { KeymasterConnectReceiver } from "keymaster-connect/server";
 
 SDK 不提供 App 文件或对象存储接口。App 自行管理数据；独立 `cipher.encrypt/decrypt` 可用于加解密。
 
-客户端页面卸载时，会发送带本次连接绑定的卸载通知，帮助钱包将刷新后的旧连接标记为结束；通知仅尽力发送，不恢复旧授权或重放业务。本包 0.1.8 已包含该通知。
+客户端页面卸载时，会发送带本次连接绑定的卸载通知，帮助钱包将刷新后的旧连接标记为结束；通知仅尽力发送，不恢复旧授权或重放业务。
 
 ## Payments and application keys
 
