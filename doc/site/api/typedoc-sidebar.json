@@ -392,12 +392,36 @@
         "link": "/api/interfaces/CipherDecryptResult.md"
       },
       {
-        "text": "ScriptOutput",
-        "link": "/api/interfaces/ScriptOutput.md"
+        "text": "P2pkhPaymentOutput",
+        "link": "/api/interfaces/P2pkhPaymentOutput.md"
+      },
+      {
+        "text": "P2pkPaymentOutput",
+        "link": "/api/interfaces/P2pkPaymentOutput.md"
+      },
+      {
+        "text": "MultisigPaymentOutput",
+        "link": "/api/interfaces/MultisigPaymentOutput.md"
       },
       {
         "text": "MapPublicationOutput",
         "link": "/api/interfaces/MapPublicationOutput.md"
+      },
+      {
+        "text": "DomainRegistrationQuoteData",
+        "link": "/api/interfaces/DomainRegistrationQuoteData.md"
+      },
+      {
+        "text": "DomainRegistrationQuoteOutput",
+        "link": "/api/interfaces/DomainRegistrationQuoteOutput.md"
+      },
+      {
+        "text": "DomainOrderData",
+        "link": "/api/interfaces/DomainOrderData.md"
+      },
+      {
+        "text": "DomainOrderOutput",
+        "link": "/api/interfaces/DomainOrderOutput.md"
       },
       {
         "text": "PaymentPayParams",
@@ -498,6 +522,10 @@
       {
         "text": "ProtocolRequestMessage",
         "link": "/api/interfaces/ProtocolRequestMessage.md"
+      },
+      {
+        "text": "ScriptPaymentOutput",
+        "link": "/api/interfaces/ScriptPaymentOutput.md"
       },
       {
         "text": "PaymentScriptP2pkh",
@@ -662,8 +690,8 @@
         "link": "/api/type-aliases/P2pkhTransferAssetId.md"
       },
       {
-        "text": "PaymentOutput",
-        "link": "/api/type-aliases/PaymentOutput.md"
+        "text": "RecipientPaymentOutput",
+        "link": "/api/type-aliases/RecipientPaymentOutput.md"
       },
       {
         "text": "MapPublicationFormat",
@@ -672,6 +700,10 @@
       {
         "text": "MapPublicationData",
         "link": "/api/type-aliases/MapPublicationData.md"
+      },
+      {
+        "text": "DataPaymentOutput",
+        "link": "/api/type-aliases/DataPaymentOutput.md"
       },
       {
         "text": "PaymentPayOutput",

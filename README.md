@@ -2,11 +2,11 @@
 
 Keymaster Connect v1 的独立生产协议栈，包含 Client、公开契约和 Receiver，不依赖钱包源码或 WebLoom。
 
-无 scope 的 `keymaster-connect`，本包版本为 **0.8.0**，包含完整应用发布证明、带挑战码的显式登录／启动、链尖订阅与批量交易查询、可恢复 MSFile 读取及 StreamSeed 直播跟随与节点读取；wire 始终保持 v1。安装：
+无 scope 的 `keymaster-connect`，本包版本为 **0.9.0**，包含完整应用发布证明、带挑战码的显式登录／启动、链尖订阅与批量交易查询、可恢复 MSFile 读取及 StreamSeed 直播跟随与节点读取；wire 始终保持 v1。安装：
 
 ```sh
-pnpm add --save-exact keymaster-connect@0.8.0
-go get github.com/bsv8/KeymasterConnect/go@v0.8.0
+pnpm add --save-exact keymaster-connect@0.9.0
+go get github.com/bsv8/KeymasterConnect/go@v0.9.0
 ```
 
 支持钱包内嵌 iframe、钱包打开 App（appView）和 App 主动打开完整钱包（popup，默认）。App 主动连接打开完整钱包根页面 `/`，不打开独立协议页；错误和超时不关闭钱包窗口。完整说明见 [App 主动打开钱包](doc/site/concepts/popup-mode.md)。
@@ -74,9 +74,9 @@ SDK 不提供 App 文件或对象存储接口。App 自行管理数据；独立 
 
 ## Payments and application keys
 
-Use `client.paymentPay({ clientRequestId, outputs })` for ordered script outputs or a single MAP publication. For a publication use one output with `amount: 0`, `protocol: "keymaster.map.publication"`, `version: 1` and `data` containing `type`, `format`, a lowercase 64-hex content reference and, for replies, `father`. The wallet signs the frozen transaction template and the inputs in one authorization flow. Query the original request with `client.paymentStatus({ clientRequestId })`.
+Use `client.paymentPay({ clientRequestId, outputs })` with typed outputs: recipient outputs (`p2pkh` with `address`, `p2pk` with `publicKey`, `multisig` with `threshold` and ordered `publicKeys`) or a single `data` output. For a MAP publication use one output with `amount: 0`, `type: "data"`, `protocol: "bmap"`, `version: 1` and `data` containing `type`, `format`, a lowercase 64-hex content reference and, for replies, `father`. Registered data protocols also include domain registration quotes and domain order markers, each paired with its recipient output. Script outputs are not accepted. The wallet signs the frozen transaction template and the inputs in one authorization flow. Query the original request with `client.paymentStatus({ clientRequestId })`.
 
-The SDK sends business messages as `{ message, payloads: ArrayBuffer[] }`. Use the official client and receiver together. Control frames remain separate. The wire version is v1. The Go module `github.com/bsv8/KeymasterConnect/go` implements the same identity, login-proof and intent envelopes as `keymaster-connect/signing`. Both packages use release 0.8.0. Check the purpose, origin, network and application-specific challenge or content digest after parsing and verifying a proof.
+The SDK sends business messages as `{ message, payloads: ArrayBuffer[] }`. Use the official client and receiver together. Control frames remain separate. The wire version is v1. The Go module `github.com/bsv8/KeymasterConnect/go` implements the same identity, login-proof and intent envelopes as `keymaster-connect/signing`. Both packages use release 0.9.0. Check the purpose, origin, network and application-specific challenge or content digest after parsing and verifying a proof.
 
 `client.application.getPublicKey(purpose)` returns the wallet's public key for the requested purpose. `signMessage({ purpose, message })` uses a domain-separated message digest. `signPayment({ purpose, inputs, address, feeSatoshis, rawTxHex })` approves and signs a transaction spending P2PK outputs for that purpose and returns the exact signed bytes. The private key stays inside the wallet. Clients using the same wallet and purpose share the same key and need wallet approval for each signature or payment.
 

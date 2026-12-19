@@ -4,13 +4,13 @@
 
 > **interpretPaymentOutputs**(`outputs`): [`InterpretedPaymentOutput`](../interfaces/InterpretedPaymentOutput.md)[]
 
-按 App 顺序逐项解释业务输出。
+按顺序逐项解释已具体化的业务输出脚本。
 
 ## Parameters
 
 ### outputs
 
-[`ScriptOutput`](../interfaces/ScriptOutput.md)[]
+[`ScriptPaymentOutput`](../interfaces/ScriptPaymentOutput.md)[]
 
 ## Returns
 

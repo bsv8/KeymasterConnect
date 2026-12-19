@@ -1,6 +1,6 @@
 # 发布 keymaster-connect
 
-仓库根目录发布 `keymaster-connect`，当前版本 `0.8.0`，wire 保持 v1。当前源码以完整记录字符串传递 `publicationProof` 建连证明（SDK 只读取入口记录并整体传递，不设证明专用长度上限，解码与验签归钱包），包含带挑战码的显式登录／启动、链尖订阅与批量交易查询、可恢复 MSFile 读取、StreamSeed 直播跟随与已验证节点读取，不提供连接恢复或 App 存储。源码变更须发布新包才影响消费方。`doc/` 为私有文档子项目，不发布；许可证沿用 LICENSE。
+仓库根目录发布 `keymaster-connect`，当前版本 `0.9.0`，wire 保持 v1。当前源码以完整记录字符串传递 `publicationProof` 建连证明（SDK 只读取入口记录并整体传递，不设证明专用长度上限，解码与验签归钱包），包含带挑战码的显式登录／启动、链尖订阅与批量交易查询、可恢复 MSFile 读取、StreamSeed 直播跟随与已验证节点读取，不提供连接恢复或 App 存储。源码变更须发布新包才影响消费方。`doc/` 为私有文档子项目，不发布；许可证沿用 LICENSE。
 
 ## 发布前验证
 
@@ -26,7 +26,7 @@ pnpm publish --access public --tag latest --registry=https://registry.npmjs.org/
 ## 发布后升级消费方
 
 ```sh
-pnpm view keymaster-connect@0.8.0 name version dist.integrity --registry=https://registry.npmjs.org/
+pnpm view keymaster-connect@0.9.0 name version dist.integrity --registry=https://registry.npmjs.org/
 ```
 
-确认注册表版本和 Git 提交一致。Go 子模块使用同一提交的 `go/v0.8.0` 标签。所有消费端精确锁定相同版本，分别验证安装、构建和联合验收。
+确认注册表版本和 Git 提交一致。Go 子模块使用同一提交的 `go/v0.9.0` 标签。所有消费端精确锁定相同版本，分别验证安装、构建和联合验收。

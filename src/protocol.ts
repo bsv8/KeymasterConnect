@@ -427,39 +427,102 @@ export interface CipherDecryptResult {
 export type P2pkhTransferAssetId = "bsv-mainnet" | "bsv-testnet";
 
 /* ============== payment.pay / payment.status ============== */
-/** Connect v1 脚本输出：业务输出数组，顺序即链上顺序。 */
-export interface ScriptOutput {
-    /** 聪，允许 0（数据输出）。必须为非负安全整数。 */
+/** 类型化收款输出：钱包按类型构造标准脚本，App 不提交脚本。金额为非负安全整数（sat）。 */
+export interface P2pkhPaymentOutput {
+    type: "p2pkh";
     amount: number;
-    /** locking script hex；偶数长度 hex，允许空字符串（零长度锁定脚本）。 */
-    script: string;
+    /** 当前网络的 P2PKH 地址（Base58Check）。 */
+    address: string;
 }
 
-/** 脚本解释与展示用的输出形状（不含协议输出）。 */
-export type PaymentOutput = ScriptOutput;
+export interface P2pkPaymentOutput {
+    type: "p2pk";
+    amount: number;
+    /** 压缩公钥：66 位小写 hex，02/03 开头。 */
+    publicKey: string;
+}
+
+export interface MultisigPaymentOutput {
+    type: "multisig";
+    amount: number;
+    /** 所需签名数，1 ≤ threshold ≤ publicKeys 数量。 */
+    threshold: number;
+    /** 公钥顺序即多签脚本顺序；每项为 66 位小写 hex 压缩公钥。 */
+    publicKeys: string[];
+}
+
+/** 无数据的收款输出。 */
+export type RecipientPaymentOutput = P2pkhPaymentOutput | P2pkPaymentOutput | MultisigPaymentOutput;
 
 export type MapPublicationFormat = "text/plain" | "text/markdown" | "application/json";
 export type MapPublicationData =
     | { type: "post"; format: MapPublicationFormat | "application/cbor"; content: string; father?: never }
     | { type: "reply"; format: MapPublicationFormat; content: string; father: string };
 
-/** MAP 发布 v1 协议输出：钱包按完整交易模板原生附签，App 不传作者/摘要/签名位置。 */
+/** MAP 发布 v1 数据输出：钱包按完整交易模板原生附签，App 不传作者/摘要/签名位置。 */
 export interface MapPublicationOutput {
     amount: 0;
-    protocol: "keymaster.map.publication";
+    type: "data";
+    protocol: "bmap";
     version: 1;
     data: MapPublicationData;
 }
 
-export type PaymentPayOutput = ScriptOutput | MapPublicationOutput;
+/** 域名注册报价业务字段；钱包按规范字节重建报价脚本并以发布者公钥验签，App 不传脚本。 */
+export interface DomainRegistrationQuoteData {
+    /** 规范域名（单段名称）。 */
+    name: string;
+    /** 报价金额（sat，正安全整数）；输出 0 的实际付款金额必须与此一致。 */
+    amount: number;
+    /** 报价截止区块高度（正安全整数）。 */
+    stopHeight: number;
+    /** 注册年限，1–100。 */
+    years: number;
+    /** 买方压缩公钥，66 位小写 hex。 */
+    buyerPublicKeyHex: string;
+    /** 发布者签名：128 位小写 hex（64 字节 compact 签名）。 */
+    signature: string;
+}
+
+export interface DomainRegistrationQuoteOutput {
+    amount: 0;
+    type: "data";
+    protocol: "keymaster.domain.registration-quote";
+    version: 1;
+    data: DomainRegistrationQuoteData;
+}
+
+/** 域名订单付款标记：仅订单标识，无业务版本字节。 */
+export interface DomainOrderData {
+    /** 16 字节订单 ID，32 位小写 hex。 */
+    orderId: string;
+}
+
+export interface DomainOrderOutput {
+    amount: 0;
+    type: "data";
+    protocol: "keymaster.domain.order";
+    version: 1;
+    data: DomainOrderData;
+}
+
+/** 已登记数据协议输出。 */
+export type DataPaymentOutput = MapPublicationOutput | DomainRegistrationQuoteOutput | DomainOrderOutput;
+
+/** payment.pay 公开输出联合：收款输出与已登记数据协议输出，顺序即链上顺序，找零由钱包追加。 */
+export type PaymentPayOutput = RecipientPaymentOutput | DataPaymentOutput;
 
 export type ConnectPaymentStatus = "pending" | "not_signed" | "signed_not_dispatched" | "unknown" | "failed" | "accepted" | "already_known";
 
 export interface PaymentPayParams {
     /** 稳定幂等身份，1–128 ASCII 字符。 */
     clientRequestId: string;
-    /** 业务输出；单个 MAP 协议输出或非空脚本输出数组，顺序即链上顺序，找零由钱包追加。 */
-    outputs: [MapPublicationOutput] | ScriptOutput[];
+    /**
+     * 业务输出（非空有序数组，顺序即链上顺序，找零由钱包追加）。组合规则：
+     * 无数据时为任意个收款输出；bmap 数据输出必须单独出现；
+     * 域名报价固定 [p2pkh 付款, data]，域名订单固定 [收款, data]。不接受脚本输出。
+     */
+    outputs: PaymentPayOutput[];
 }
 
 export interface PaymentReleaseSummary {

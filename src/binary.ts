@@ -315,22 +315,13 @@ export function encodePacket(message: Record<string, unknown>, method: string, d
   const createdRefs: PayloadRef[] = [];
   const specs = PACKET_SPECS[method]?.[direction] ?? [];
   applyPacketSpecs(cloned, specs, "encode", payloads, undefined, createdRefs);
-  // 特殊字段：intent 内容按类型分流，payment OP_RETURN 脚本整体提取
+  // 特殊字段：intent 内容按类型分流；链上脚本查询的 OP_RETURN 脚本整体提取。payment.pay 请求不含脚本，不做负载摘取。
   if (method === "intent.sign" && direction === "request") {
     const params = cloned.params as Record<string, unknown> | undefined;
     if (params && "content" in params) {
       const kind: FieldKind = params.contentType === "application/vnd.keymaster.domain-intent+json" ? "binaryRetained" : "binaryPayload";
       const target = { parent: params, key: "content" };
       setValue(target, encodeFieldValue(getValue(target), kind, payloads, createdRefs));
-    }
-  }
-  if (method === "payment.pay" && direction === "request") {
-    const params = cloned.params as Record<string, unknown> | undefined;
-    const outputs = params?.outputs;
-    if (Array.isArray(outputs)) {
-      for (const output of outputs) {
-        if (isPlainObject(output)) extractOpReturnScriptField(output, "script", payloads, createdRefs);
-      }
     }
   }
   if (direction === "request" && (method === "chain.list_script_history" || method === "chain.list_script_unspent")) {
@@ -365,24 +356,6 @@ export function decodePacket(packet: unknown, method: string | undefined, direct
     if (params && "content" in params) {
       const kind: FieldKind = params.contentType === "application/vnd.keymaster.domain-intent+json" ? "binaryRetained" : "binaryPayload";
       setValue({ parent: params, key: "content" }, decodeFieldValue(getValue({ parent: params, key: "content" }), kind, payloads as ArrayBuffer[], used));
-    }
-  }
-  if (method === "payment.pay" && direction === "request") {
-    const params = cloned.params as Record<string, unknown> | undefined;
-    const outputs = params?.outputs;
-    if (Array.isArray(outputs)) {
-      for (const output of outputs) {
-        if (!isPlainObject(output)) continue;
-        const script = output.script;
-        if (typeof script === "string") {
-          // 应当摘取的 OP_RETURN 数据脚本不得以内联 Hex 进入报文。
-          if (isOpReturnScriptHex(script)) throw new TypeError("OP_RETURN script must be carried as packet payload");
-          continue;
-        }
-        if (!isPlainObject(script) || !("$payload" in script)) continue;
-        const { bytes } = resolvePayloadRef(script, payloads as ArrayBuffer[], used);
-        output.script = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
-      }
     }
   }
   if (direction === "request" && (method === "chain.list_script_history" || method === "chain.list_script_unspent")) {

@@ -50,7 +50,8 @@ export function applicationMessageDigest(purpose: string, message: Uint8Array): 
 
 /* ============== MAP publication v1（协议原生附签） ============== */
 
-export const MAP_PUBLICATION_PROTOCOL = "keymaster.map.publication";
+/** SDK 请求侧协议标识；链上签名域标签仍为 keymaster.map.publication.v1，禁止混用。 */
+export const MAP_PUBLICATION_PROTOCOL = "bmap";
 export const MAP_PUBLICATION_VERSION = 1;
 /** 未签名 MAP 脚本的签名占位：128 个 ASCII 字符 0。 */
 export const MAP_SIGNATURE_PLACEHOLDER = "0".repeat(128);

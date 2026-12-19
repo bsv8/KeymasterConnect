@@ -1,7 +1,12 @@
 /** Connect v1 业务脚本解释：只做展示，不决定是否允许支付。 */
 import { sha256 } from "@noble/hashes/sha2.js";
 import { ripemd160 } from "@noble/hashes/legacy.js";
-import type { PaymentOutput } from "./protocol.js";
+
+/** 已具体化的链上输出形状（金额 + 完整脚本），仅供解释/展示，不进入 payment.pay 公开请求。 */
+export interface ScriptPaymentOutput {
+  amount: number;
+  script: string;
+}
 
 export type PaymentScriptKind = "p2pkh" | "p2pk" | "multisig" | "op_return" | "unknown";
 
@@ -307,8 +312,8 @@ export function interpretLockingScript(scriptHexRaw: string, amountSats: number)
   return unknown(scriptHex, amountSats);
 }
 
-/** 按 App 顺序逐项解释业务输出。 */
-export function interpretPaymentOutputs(outputs: PaymentOutput[]): InterpretedPaymentOutput[] {
+/** 按顺序逐项解释已具体化的业务输出脚本。 */
+export function interpretPaymentOutputs(outputs: ScriptPaymentOutput[]): InterpretedPaymentOutput[] {
   return outputs.map((output, index) => ({
     index,
     amountSats: output.amount,
@@ -318,7 +323,7 @@ export function interpretPaymentOutputs(outputs: PaymentOutput[]): InterpretedPa
 }
 
 /** 业务输出总额（不含矿工费与找零）。 */
-export function totalBusinessSats(outputs: PaymentOutput[]): number {
+export function totalBusinessSats(outputs: ScriptPaymentOutput[]): number {
   let total = 0;
   for (const output of outputs) total += output.amount;
   return total;

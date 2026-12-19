@@ -1,3 +1,5 @@
+import { ens_normalize } from "@adraffy/ens-normalize";
+import { sha256 } from "@noble/hashes/sha2.js";
 import { validateApplicationPurpose } from "./signing.js";
 import * as P from "./protocol.js";
 
@@ -109,38 +111,159 @@ function validateDomainProfilesParams(params: Record<string, unknown>): P.Domain
 const MAP_FORMATS = new Set(["text/plain", "text/markdown", "application/json"]);
 const HASH64 = /^[0-9a-f]{64}$/u;
 
-function validateMapPublicationOutput(entry: unknown): P.MapPublicationOutput {
-    const item = expectObject(entry, "outputs[0]");
-    const allowed = ["amount", "protocol", "version", "data"];
+const COMPRESSED_PUBKEY = /^(02|03)[0-9a-f]{64}$/u;
+const SIGNATURE128 = /^[0-9a-f]{128}$/u;
+const ORDER_ID = /^[0-9a-f]{32}$/u;
+
+function paymentReject(message: string): never {
+    throw new ProtocolValidationError("invalid_request", message);
+}
+
+function expectOnlyFields(item: Record<string, unknown>, allowed: string[], label: string): void {
     for (const key of Object.keys(item))
         if (!allowed.includes(key))
-            throw new ProtocolValidationError("invalid_request", "outputs[0] contains an unsupported field");
-    if (item.amount !== 0 || item.protocol !== "keymaster.map.publication" || item.version !== 1)
-        throw new ProtocolValidationError("invalid_request", "outputs[0] is not a supported MAP publication");
-    const data = expectObject(item.data, "outputs[0].data");
-    for (const key of Object.keys(data))
-        if (key !== "type" && key !== "format" && key !== "content" && key !== "father")
-            throw new ProtocolValidationError("invalid_request", "outputs[0].data contains an unsupported field");
+            paymentReject(`${label} contains an unsupported field`);
+}
+
+function paymentAmount(value: unknown, label: string): number {
+    if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
+        paymentReject(`${label} must be a non-negative safe integer`);
+    return value;
+}
+
+function positiveAmount(value: unknown, label: string): number {
+    const amount = paymentAmount(value, label);
+    if (amount < 1) paymentReject(`${label} must be a positive safe integer`);
+    return amount;
+}
+
+function compressedPublicKey(value: unknown, label: string): string {
+    if (typeof value !== "string" || !COMPRESSED_PUBKEY.test(value))
+        paymentReject(`${label} must be a 66-character lowercase compressed public key`);
+    return value;
+}
+
+/** 网络无关的 P2PKH Base58Check 校验（版本字节 0x00 主网或 0x6f 测试网）；当前网络匹配由钱包复验。 */
+function isP2pkhAddress(value: string): boolean {
+    if (!value || value.length < 26 || value.length > 35) return false;
+    let bytes: Uint8Array;
+    try {
+        bytes = base58Decode(value);
+    } catch {
+        return false;
+    }
+    if (bytes.length !== 25) return false;
+    if (bytes[0] !== 0x00 && bytes[0] !== 0x6f) return false;
+    const checksum = sha256(sha256(bytes.subarray(0, 21)));
+    for (let i = 0; i < 4; i++) if (bytes[21 + i] !== checksum[i]) return false;
+    return true;
+}
+
+function validateMapPublicationData(raw: unknown, label: string): P.MapPublicationData {
+    const data = expectObject(raw, label);
+    expectOnlyFields(data, ["type", "format", "content", "father"], label);
     const type = data.type;
     const format = data.format;
     const content = data.content;
     if (typeof content !== "string" || !HASH64.test(content))
-        throw new ProtocolValidationError("invalid_request", "outputs[0].data.content must be a 64-character lowercase hex digest");
+        paymentReject(`${label}.content must be a 64-character lowercase hex digest`);
     if (type === "post") {
         if ("father" in data)
-            throw new ProtocolValidationError("invalid_request", "outputs[0].data.father is not allowed for post");
+            paymentReject(`${label}.father is not allowed for post`);
         if (format !== "application/cbor" && !(typeof format === "string" && MAP_FORMATS.has(format)))
-            throw new ProtocolValidationError("invalid_request", "outputs[0].data.format is unsupported");
-        return { amount: 0, protocol: "keymaster.map.publication", version: 1, data: { type: "post", format: format as P.MapPublicationFormat | "application/cbor", content } };
+            paymentReject(`${label}.format is unsupported`);
+        return { type: "post", format: format as P.MapPublicationFormat | "application/cbor", content: content as string };
     }
     if (type === "reply") {
         if (typeof format !== "string" || !MAP_FORMATS.has(format))
-            throw new ProtocolValidationError("invalid_request", "outputs[0].data.format is unsupported");
+            paymentReject(`${label}.format is unsupported`);
         if (typeof data.father !== "string" || !HASH64.test(data.father))
-            throw new ProtocolValidationError("invalid_request", "outputs[0].data.father must be a 64-character lowercase hex txid");
-        return { amount: 0, protocol: "keymaster.map.publication", version: 1, data: { type: "reply", format: format as P.MapPublicationFormat, content, father: data.father } };
+            paymentReject(`${label}.father must be a 64-character lowercase hex txid`);
+        return { type: "reply", format: format as P.MapPublicationFormat, content: content as string, father: data.father };
     }
-    throw new ProtocolValidationError("invalid_request", "outputs[0].data.type is unsupported");
+    return paymentReject(`${label}.type is unsupported`);
+}
+
+function validateDomainRegistrationQuoteData(raw: unknown, label: string): P.DomainRegistrationQuoteData {
+    const data = expectObject(raw, label);
+    expectOnlyFields(data, ["name", "amount", "stopHeight", "years", "buyerPublicKeyHex", "signature"], label);
+    const name = expectString(data.name, `${label}.name`);
+    // 与域名协议 normalizeName 同口径：单标签且已规范化原样（ens-normalize），不维护近似规则。
+    const nameSize = (value: string) => new TextEncoder().encode(value).length;
+    let normalizedName = "";
+    try { normalizedName = ens_normalize(name); } catch { normalizedName = ""; }
+    if (!name || name.includes(".") || nameSize(name) > 255 || !normalizedName || normalizedName.includes(".") || nameSize(normalizedName) > 255 || normalizedName !== name)
+        paymentReject(`${label}.name must be a single-label domain name`);
+    const amount = positiveAmount(data.amount, `${label}.amount`);
+    const stopHeight = positiveAmount(data.stopHeight, `${label}.stopHeight`);
+    const years = data.years;
+    if (typeof years !== "number" || !Number.isSafeInteger(years) || years < 1 || years > 100)
+        paymentReject(`${label}.years must be an integer between 1 and 100`);
+    const buyerPublicKeyHex = compressedPublicKey(data.buyerPublicKeyHex, `${label}.buyerPublicKeyHex`);
+    if (typeof data.signature !== "string" || !SIGNATURE128.test(data.signature))
+        paymentReject(`${label}.signature must be a 128-character lowercase hex signature`);
+    return { name, amount, stopHeight, years, buyerPublicKeyHex, signature: data.signature };
+}
+
+function validateDomainOrderData(raw: unknown, label: string): P.DomainOrderData {
+    const data = expectObject(raw, label);
+    expectOnlyFields(data, ["orderId"], label);
+    if (typeof data.orderId !== "string" || !ORDER_ID.test(data.orderId))
+        paymentReject(`${label}.orderId must be a 32-character lowercase hex order id`);
+    return { orderId: data.orderId };
+}
+
+function validatePaymentOutput(entry: unknown, index: number): P.PaymentPayOutput {
+    const label = `outputs[${index}]`;
+    const item = expectObject(entry, label);
+    switch (item.type) {
+        case "p2pkh": {
+            expectOnlyFields(item, ["type", "amount", "address"], label);
+            const amount = paymentAmount(item.amount, `${label}.amount`);
+            const address = expectString(item.address, `${label}.address`);
+            if (!isP2pkhAddress(address))
+                paymentReject(`${label}.address is not a valid P2PKH address`);
+            return { type: "p2pkh", amount, address };
+        }
+        case "p2pk": {
+            expectOnlyFields(item, ["type", "amount", "publicKey"], label);
+            const amount = paymentAmount(item.amount, `${label}.amount`);
+            const publicKey = compressedPublicKey(item.publicKey, `${label}.publicKey`);
+            return { type: "p2pk", amount, publicKey };
+        }
+        case "multisig": {
+            expectOnlyFields(item, ["type", "amount", "threshold", "publicKeys"], label);
+            const amount = paymentAmount(item.amount, `${label}.amount`);
+            const threshold = item.threshold;
+            if (typeof threshold !== "number" || !Number.isSafeInteger(threshold) || threshold < 1 || threshold > 16)
+                paymentReject(`${label}.threshold must be an integer between 1 and 16`);
+            if (!Array.isArray(item.publicKeys) || item.publicKeys.length < 1 || item.publicKeys.length > 16)
+                paymentReject(`${label}.publicKeys must contain between 1 and 16 public keys`);
+            const publicKeys = item.publicKeys.map((key, keyIndex) => compressedPublicKey(key, `${label}.publicKeys[${keyIndex}]`));
+            if (new Set(publicKeys).size !== publicKeys.length)
+                paymentReject(`${label}.publicKeys must not contain duplicates`);
+            if (threshold > publicKeys.length)
+                paymentReject(`${label}.threshold must not exceed the number of public keys`);
+            return { type: "multisig", amount, threshold, publicKeys };
+        }
+        case "data": {
+            expectOnlyFields(item, ["type", "amount", "protocol", "version", "data"], label);
+            if (item.amount !== 0)
+                paymentReject(`${label}.amount must be 0 for data outputs`);
+            const protocol = expectString(item.protocol, `${label}.protocol`);
+            if (item.version !== 1)
+                paymentReject(`${label} is not a supported data protocol version`);
+            if (protocol === "bmap")
+                return { amount: 0, type: "data", protocol, version: 1, data: validateMapPublicationData(item.data, `${label}.data`) };
+            if (protocol === "keymaster.domain.registration-quote")
+                return { amount: 0, type: "data", protocol, version: 1, data: validateDomainRegistrationQuoteData(item.data, `${label}.data`) };
+            if (protocol === "keymaster.domain.order")
+                return { amount: 0, type: "data", protocol, version: 1, data: validateDomainOrderData(item.data, `${label}.data`) };
+            return paymentReject(`${label}.protocol is unsupported`);
+        }
+        default:
+            return paymentReject(`${label}.type is unsupported`);
+    }
 }
 
 function validatePaymentPayParams(raw: unknown): PaymentPayParams {
@@ -154,25 +277,26 @@ function validatePaymentPayParams(raw: unknown): PaymentPayParams {
         throw new ProtocolValidationError("invalid_request", "clientRequestId is invalid");
     if (!Array.isArray(obj.outputs) || obj.outputs.length === 0)
         throw new ProtocolValidationError("invalid_request", "outputs must be a non-empty array");
-    // 协议分支必须单独成立：任一协议字段出现即按 MAP v1 严格校验，禁止混合或降级为脚本。
-    if (obj.outputs.some(entry => entry !== null && typeof entry === "object" && "protocol" in entry)) {
-        if (obj.outputs.length !== 1)
-            throw new ProtocolValidationError("invalid_request", "MAP publication outputs must contain exactly one output");
-        return { clientRequestId, outputs: [validateMapPublicationOutput(obj.outputs[0])] };
+    const outputs = obj.outputs.map((entry, index) => validatePaymentOutput(entry, index));
+    // 组合规则：数据输出必须恰好一个且符合其协议规定的数量/顺序/角色；无数据时全部为收款输出。
+    const dataIndexes = outputs.flatMap((output, index) => output.type === "data" ? [index] : []);
+    if (dataIndexes.length > 1)
+        paymentReject("payment.pay must contain at most one data output");
+    if (dataIndexes.length === 1) {
+        const data = outputs[dataIndexes[0]!] as P.DataPaymentOutput;
+        if (data.protocol === "bmap") {
+            if (outputs.length !== 1)
+                paymentReject("bmap publication outputs must contain exactly one output");
+        } else if (data.protocol === "keymaster.domain.registration-quote") {
+            if (outputs.length !== 2 || dataIndexes[0] !== 1 || outputs[0]!.type !== "p2pkh")
+                paymentReject("domain registration quote outputs must be [p2pkh payment, data]");
+            if (outputs[0]!.amount !== (data as P.DomainRegistrationQuoteOutput).data.amount)
+                paymentReject("domain registration quote payment amount must match the quote amount");
+        } else if (data.protocol === "keymaster.domain.order") {
+            if (outputs.length !== 2 || dataIndexes[0] !== 1)
+                paymentReject("domain order outputs must be [recipient payment, data]");
+        }
     }
-    const outputs = obj.outputs.map((entry, index) => {
-        const item = expectObject(entry, `outputs[${index}]`);
-        for (const key of Object.keys(item))
-            if (key !== "amount" && key !== "script")
-                throw new ProtocolValidationError("invalid_request", `outputs[${index}] contains an unsupported field`);
-        const amount = item.amount;
-        if (typeof amount !== "number" || !Number.isSafeInteger(amount) || amount < 0)
-            throw new ProtocolValidationError("invalid_request", `outputs[${index}].amount must be a non-negative safe integer`);
-        const script = expectString(item.script, `outputs[${index}].script`);
-        if (script.length % 2 !== 0 || !/^[0-9a-fA-F]*$/u.test(script))
-            throw new ProtocolValidationError("invalid_request", `outputs[${index}].script must be even-length hex`);
-        return { amount, script: script.toLowerCase() };
-    });
     return { clientRequestId, outputs };
 }
 
