@@ -1,6 +1,6 @@
 {
   "name": "keymaster-connect",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Keymaster Connect v1 的独立客户端与接收端协议栈",
   "type": "module",
   "repository": {

@@ -90,7 +90,7 @@ The SDK sends business messages as `{ message, payloads: ArrayBuffer[] }`. Use t
 
 - `msfile.import({ fileName, content })` stores a file in the wallet and returns its Seed hash.
 - `msfile.read(seedHashHex)` reads a verified complete file from wallet storage.
-- `msfile.stat({ seedHashHex })` checks availability in the wallet's local storage.
+- `msfile.stat({ seedHashHex })` checks availability in the wallet's local storage; an available source also returns the file's current `description` note (empty string when unset).
 - `msfile.readSeed({ sourceId, seedHashHex })` and `msfile.readBlock({ sourceId, seedHashHex, blockHashHex })` read verified content from a selected source.
 
 ## BitFS
