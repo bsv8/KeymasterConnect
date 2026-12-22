@@ -293,7 +293,17 @@ export type ProtocolErrorCode =
  | "name_not_found" | "invalid_name" | "invalid_public_key" | "primary_name_required"
  | "domain_service_not_configured" | "domain_service_unavailable" | "domain_network_mismatch"
 // MSFile 稳定公开错误码（施工单 §6）。
- | "msfile_not_configured" | "msfile_unavailable" | "msfile_identity_required" | "msfile_invalid_hash" | "msfile_price_limit_exceeded" | "msfile_integrity_error" | "msfile_content_not_found" | "msfile_already_exists" | "msfile_rate_limited" | "msfile_transport_error" | "msfile_protocol_error" | "internal_error";
+ | "msfile_not_configured" | "msfile_unavailable" | "msfile_identity_required" | "msfile_invalid_hash" | "msfile_price_limit_exceeded" | "msfile_integrity_error" | "msfile_content_not_found" | "msfile_already_exists" | "msfile_rate_limited" | "msfile_transport_error" | "msfile_protocol_error" | "internal_error"
+ /** apps.launch：应用单内容损坏/验签失败。 */
+ | "apps_launch_invalid_manifest"
+ /** apps.launch：哈希模式本地无单且无卖家，或采购被取消。 */
+ | "apps_launch_no_seller"
+ /** apps.launch：未检测到本次用户操作的一次性凭据（无手势/重放/已过期）。 */
+ | "apps_launch_gesture_required"
+ /** apps.launch：沙箱运行环境无法建立或资源装配超限。 */
+ | "apps_launch_unavailable"
+ /** 已验证发布版本低于钱包本地版本下限，拒绝建连/执行（防降级）。 */
+ | "app_version_downgrade";
 
 export interface ProtocolError {
     code: ProtocolErrorCode;
@@ -679,6 +689,31 @@ export interface ConnectLaunchResult {
     resolvedAt: number;
 }
 
+/**
+ * apps.launch 参数：内容与哈希两种模式严格二选一。
+ * - `manifest`：SDK 将已验签应用单原始 CBOR 字节放入封包 payloads；钱包不再 GET 应用单。
+ * - `manifestSeedHashHex`：应用单的规范 Seed Hash（64 位小写十六进制）；钱包先 GET 应用单并校验完整引用。
+ * 两者皆空、同时给出、额外字段或 URL 输入一律拒绝；调用者不能指定目标授权、窗口或公钥。
+ */
+export interface AppsLaunchParams {
+    manifest?: BinaryField;
+    manifestSeedHashHex?: string;
+    /**
+     * 调用文档在发起本请求瞬间的用户激活快照（SDK 从 `navigator.userActivation`
+     * 读取）。这是调用方文档的自报值，不单独构成可信证明：宿主还须以自身
+     * 观察的 MessageEvent.userActivation 核对（浏览器提供时必须为激活态），
+     * 并与本次连接绑定、一次性消费。无激活一律拒绝。
+     */
+    userActivation?: { isActive: boolean; hasBeenActive: boolean };
+}
+
+export interface AppsLaunchResult {
+    /** launched：新建沙箱实例；focused：已运行实例仅聚焦，不重放业务。 */
+    status: "launched" | "focused";
+    appPublicKeyHex: string;
+    manifestSeedHashHex: string;
+}
+
 /** 协议方法名常量集合。 */
 export const DOMAIN_MAX_PROFILES = 100;
 
@@ -737,6 +772,9 @@ export const PROTOCOL_METHODS = [
     "bitfs.streamseed.read",
     "domain.profiles",
     "domain.get_public_key",
+    // apps.launch 是普通业务方法（须已建连），不复用 connect.launch 的一次性
+    // launchToken，也不接受 URL；目标身份由钱包对应用单独立验证。
+    "apps.launch",
     "connect.login",
     "connect.logout",
     "connect.launch",
@@ -794,6 +832,7 @@ export interface MethodParamsMap {
     };
     "domain.profiles": DomainProfilesParams;
     "domain.get_public_key": DomainGetPublicKeyParams;
+    "apps.launch": AppsLaunchParams;
     "connect.login": ConnectLoginParams;
     "connect.logout": ConnectLogoutParams;
     "connect.launch": ConnectLaunchParams;
@@ -834,6 +873,7 @@ export interface MethodResultMap {
         | { status: "available"; nodeId: string; blockLengths: number[]; content: BinaryField };
     "domain.profiles": DomainProfilesResult;
     "domain.get_public_key": { publicKeyHex: string };
+    "apps.launch": AppsLaunchResult;
     "connect.login": ConnectLoginResult;
     "connect.logout": ConnectLogoutResult;
     "connect.launch": ConnectLaunchResult;

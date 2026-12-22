@@ -11,7 +11,7 @@ import {
   type MsFileBlockReadParams, type BinaryField, type ProtocolErrorCode, type IdentityGetParams,
   type IntentSignParams, type CipherEncryptParams, type CipherDecryptParams, type P2pkhTransferAssetId,
   type PaymentPayParams, type PaymentStatusParams,
-  type ConnectLoginParams, type ConnectLogoutParams, type ConnectLaunchParams,
+  type ConnectLoginParams, type ConnectLogoutParams, type ConnectLaunchParams, type AppsLaunchParams,
   type ProtocolMethod, type ProtocolRequestMessage,
 } from "./protocol.js";
 /** 校验失败：抛出的对象。service 会捕获并组装 ProtocolError。 */
@@ -434,6 +434,40 @@ function validateConnectLaunchParams(raw: unknown): ConnectLaunchParams {
     };
 }
 
+/**
+ * apps.launch 只启动 Files：内容模式（manifest 二进制载荷）与哈希模式
+ * （manifestSeedHashHex）严格二选一；URL、额外负载与目标选择字段一律拒绝。
+ * 目标身份、应用单签名与版本下限由钱包独立验证，不由调用者自报。
+ */
+function validateAppsLaunchParams(raw: unknown): AppsLaunchParams {
+    const obj = expectObject(raw, "apps.launch params");
+    keys(obj, ["manifest", "manifestSeedHashHex", "userActivation"]);
+    const hasManifest = obj.manifest !== undefined;
+    const hasHash = obj.manifestSeedHashHex !== undefined;
+    if (hasManifest === hasHash) {
+        throw new ProtocolValidationError("invalid_request", "apps.launch requires exactly one of manifest or manifestSeedHashHex");
+    }
+    let userActivation: AppsLaunchParams["userActivation"];
+    if (obj.userActivation !== undefined) {
+        const ua = expectObject(obj.userActivation, "apps.launch userActivation");
+        keys(ua, ["isActive", "hasBeenActive"]);
+        if (typeof ua.isActive !== "boolean" || typeof ua.hasBeenActive !== "boolean") {
+            throw new ProtocolValidationError("invalid_request", "userActivation must carry boolean isActive/hasBeenActive");
+        }
+        userActivation = { isActive: ua.isActive, hasBeenActive: ua.hasBeenActive };
+    }
+    const uaField = userActivation ? { userActivation } : {};
+    if (hasManifest) {
+        const manifest = parseBinaryField(obj.manifest, "manifest");
+        if (manifest.bytes.byteLength === 0) {
+            throw new ProtocolValidationError("invalid_request", "manifest must be non-empty");
+        }
+        return { manifest, ...uaField };
+    }
+    const manifestSeedHashHex = msfileHash(obj.manifestSeedHashHex, "manifestSeedHashHex");
+    return { manifestSeedHashHex, ...uaField };
+}
+
 function validateLoginChallenge(value: unknown): { loginChallenge?: string } {
     if (value === undefined) return {};
     if (typeof value !== "string" || !/^[0-9a-f]{64}$/u.test(value)) {
@@ -810,6 +844,7 @@ export function parseRequestMessage(raw: unknown, receiverIdentity: NetworkIdent
         case "connect.login": normalized = validateConnectLoginParams(params); break;
         case "connect.logout": normalized = validateConnectLogoutParams(params); break;
         case "connect.launch": normalized = validateConnectLaunchParams(params); break;
+        case "apps.launch": normalized = validateAppsLaunchParams(params); break;
         case "identity.get": normalized = validateIdentityGetParams(params); break;
         case "intent.sign": normalized = validateIntentSignParams(params); break;
         case "cipher.encrypt": normalized = validateCipherEncryptParams(params); break;

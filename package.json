@@ -1,6 +1,6 @@
 {
   "name": "keymaster-connect",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Keymaster Connect v1 的独立客户端与接收端协议栈",
   "type": "module",
   "repository": {
@@ -45,12 +45,17 @@
       "types": "./dist/script.d.ts",
       "import": "./dist/script.js",
       "default": "./dist/script.js"
+    },
+    "./sandbox": {
+      "types": "./dist/sandbox.d.ts",
+      "import": "./dist/sandbox.js",
+      "default": "./dist/sandbox.js"
     }
   },
   "scripts": {
     "prepublishOnly": "pnpm run typecheck && pnpm run build",
     "prepare": "pnpm run build",
-    "build": "tsup",
+    "build": "node scripts/build-sandbox-bundles.mjs && tsup",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "sdk:build": "pnpm run build",
     "sdk:typecheck": "pnpm run typecheck",
@@ -60,6 +65,7 @@
     "doc:preview": "pnpm --dir doc run preview"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "tsup": "8.5.1",
     "typescript": "5.9.3"
   },

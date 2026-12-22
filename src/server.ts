@@ -19,10 +19,28 @@ export interface ConnectPeer { postMessage(message: unknown, targetOrigin: strin
 /** 来源由宿主装配；appView 的 origin 来自已验证的启动上下文。 */
 export type ReceiverPeerPolicy =
   | { mode: "popup"; source: ConnectPeer | null }
-  | { mode: "appView"; origin: string; source?: ConnectPeer | null };
+  | { mode: "appView"; origin: string; source?: ConnectPeer | null }
+  /**
+   * Files 沙箱实例：不透明来源（event.origin === "null"）只在此模式合法，
+   * 普通网站 Receiver 仍拒绝 opaque origin。`aud` 为逻辑受众
+   * `keymaster-app:<appPublicKeyHex>`，由可信宿主按已验证应用单绑定，
+   * 只用于 identity/intent 信封受众，不代替真实浏览器来源或授权。
+   */
+  | { mode: "sandbox"; source: ConnectPeer; aud: string };
 /** 世代真值属于宿主；接收端仅作快照比较，重置或 Worker 更换后旧绑定失效。 */
 export interface ReceiverLifecycle { walletGeneration?: string; runGeneration?: string; }
-export interface ReceiverMessage { source: unknown; origin: string; data: unknown; }
+export interface ReceiverMessage {
+  source: unknown;
+  origin: string;
+  data: unknown;
+  /**
+   * 宿主在转发前从真实 MessageEvent 读取的用户激活结论（浏览器提供
+   * MessageEvent.userActivation 时的 isActive；不提供时为 null）。
+   * 接收端原样带入请求上下文，供宿主在 apps.launch 等手势门禁中核对，
+   * 应用自报值不能写入此字段。
+   */
+  userActivation?: { isActive: boolean } | null;
+}
 export interface ConnectReceiverOptions {
   peer(): ReceiverPeerPolicy;
   lifecycle(): ReceiverLifecycle;
@@ -38,7 +56,10 @@ export interface ConnectReceiverOptions {
 /** 只由接收端签发的已验证请求；业务代码不能凭同形对象获得回复/执行权。 */
 export interface ReceiverRequest<M extends ProtocolMethod = ProtocolMethod> {
   readonly source: ConnectPeer;
+  /** 实际浏览器来源；沙箱实例为不透明来源的序列化形式 "null"，不得冒充网站 origin。 */
   readonly origin: string;
+  /** 本次请求可信受众：网站为真实 origin，沙箱实例为 `keymaster-app:<appPublicKeyHex>`。 */
+  readonly aud: string;
   readonly id: string;
   readonly method: M;
   readonly params: MethodParams<M>;
@@ -46,6 +67,8 @@ export interface ReceiverRequest<M extends ProtocolMethod = ProtocolMethod> {
   readonly walletGeneration: string;
   readonly runGeneration: string;
   readonly bindingId?: string;
+  /** 宿主观察到的本次投递激活结论；浏览器未提供证明时为 null（见 ReceiverMessage）。 */
+  readonly userActivation?: { isActive: boolean } | null;
   readonly signal: AbortSignal;
   /** 已验证业务报文的封包快照（JSON 可往返，不含 payloads 正文），供宿主活动记录。 */
   readonly messageSnapshot: Readonly<Record<string, unknown>>;
@@ -64,12 +87,16 @@ export class KeymasterConnectReceiver {
   private epoch = 0;
   constructor(private readonly options: ConnectReceiverOptions) {}
 
-  /** 每次从宿主读取来源策略；只接受 HTTP(S) 实际来源，拒绝 opaque origin。 */
+  /** 每次从宿主读取来源策略；只接受 HTTP(S) 实际来源，拒绝 opaque origin（sandbox 模式除外）。 */
   isAllowedPeer(event: ReceiverMessage, claim = false): event is ReceiverMessage & { source: ConnectPeer } {
     if (!event.source) return false;
+    const policy = this.options.peer();
+    if (policy.mode === "sandbox") {
+      // 沙箱文档的不透明来源必须精确匹配序列化形式，且窗口身份由宿主绑定到本次实例。
+      return event.origin === "null" && event.source === policy.source;
+    }
     try { const url = new URL(event.origin); if (!["http:", "https:"].includes(url.protocol) || url.origin !== event.origin) return false; }
     catch { return false; }
-    const policy = this.options.peer();
     if (policy.mode === "popup") return !!policy.source && event.source === policy.source;
     if (event.origin !== policy.origin) return false;
     const expected = policy.source || this.appViewSource;
@@ -78,10 +105,17 @@ export class KeymasterConnectReceiver {
     return true;
   }
 
-  /** appView 首条合法 ready 才认领来源；无效版本和外来窗口不改变绑定。 */
+  /** 当前策略的期望受众：沙箱为逻辑受众，网站为实际来源。 */
+  private expectedAud(eventOrigin: string): string {
+    const policy = this.options.peer();
+    return policy.mode === "sandbox" ? policy.aud : eventOrigin;
+  }
+
+  /** appView/sandbox 首条合法 ready 才认领来源；无效版本和外来窗口不改变绑定。 */
   acceptReady(event: ReceiverMessage): boolean {
     const data = event.data as { v?: unknown; type?: unknown } | null;
-    return this.options.peer().mode === "appView" && data?.v === PROTOCOL_VERSION && data.type === "ready" && this.isAllowedPeer(event, true);
+    const mode = this.options.peer().mode;
+    return (mode === "appView" || mode === "sandbox") && data?.v === PROTOCOL_VERSION && data.type === "ready" && this.isAllowedPeer(event, true);
   }
 
   /** 校验并签发请求上下文。重复在途 ID 被忽略；非法可信请求返回标准错误。 */
@@ -112,12 +146,13 @@ export class KeymasterConnectReceiver {
       try { decoded = decodePacket(event.data, methodHint, "request"); }
       catch (cause) { throw new ProtocolValidationError("invalid_request", cause instanceof Error && cause.message ? cause.message : "Invalid packet payloads"); }
       const parsed = parseRequestMessage(decoded, identity);
-      if (parsed.method === "identity.get" || parsed.method === "intent.sign") assertOriginMatches((parsed.params as { aud: string }).aud, event.origin);
+      if (parsed.method === "identity.get" || parsed.method === "intent.sign") assertOriginMatches((parsed.params as { aud: string }).aud, this.expectedAud(event.origin));
       let requests = this.pending.get(event.source!);
       if (requests?.has(parsed.id)) return null;
       if (!requests) { requests = new Map(); this.pending.set(event.source!, requests); }
       const abort = new AbortController();
-      const context: ReceiverRequest = Object.freeze({ ...parsed, source: event.source!, origin: event.origin,
+      const context: ReceiverRequest = Object.freeze({ ...parsed, source: event.source!, origin: event.origin, aud: this.expectedAud(event.origin),
+        userActivation: event.userActivation && typeof event.userActivation === "object" && typeof event.userActivation.isActive === "boolean" ? { isActive: event.userActivation.isActive } : null,
         networkIdentity: identity, walletGeneration: before.walletGeneration, runGeneration: before.runGeneration,
         bindingId: establishing ? undefined : binding!.id, signal: abort.signal, messageSnapshot: Object.freeze(structuredClone(raw)) });
       this.isAllowedPeer(event, true);
@@ -187,7 +222,7 @@ export class KeymasterConnectReceiver {
     try {
       const full = { ...event, networkIdentity: binding.identity, bindingId: binding.id };
       const packet = encodePacket(full as unknown as Record<string, unknown>, event.event, "event");
-      target.postMessage(packet, origin);
+      target.postMessage(packet, this.replyTargetOrigin(origin));
       this.observeMessage("event", null, target, origin, packet.message);
     } catch { /* 窗口退出不重试推送。 */ }
   }
@@ -229,13 +264,18 @@ export class KeymasterConnectReceiver {
     const requests = this.pending.get(context.source);
     requests?.delete(context.id); if (!requests?.size) this.pending.delete(context.source);
   }
+  /** 沙箱窗口不透明来源无可指定 origin，回复发给精确窗口对象本身（"*"）；网站仍精确匹配 origin。 */
+  private replyTargetOrigin(origin: string): string {
+    return this.options.peer().mode === "sandbox" ? "*" : origin;
+  }
+
   /** 精确 origin 回复，窗口退出时不重试，不能据发送成功宣告业务提交成功。 */
   private send(target: ConnectPeer, origin: string, message: ProtocolResultMessage, method?: string, context: ReceiverRequest | null = null): void {
     try {
       if (target.closed) return;
       const packet = encodePacket(message as unknown as Record<string, unknown>, method ?? "", "result");
       this.observeMessage("result", context, target, origin, packet.message);
-      if (this.options.send) this.options.send(target, origin, packet); else target.postMessage(packet, origin);
+      if (this.options.send) this.options.send(target, origin, packet); else target.postMessage(packet, this.replyTargetOrigin(origin));
     } catch { /* 业务责任不因传输失败消失。 */ }
   }
 

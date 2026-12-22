@@ -14,6 +14,9 @@ import {
   type CipherDecryptResult,
   type CipherEncryptParams,
   type CipherEncryptResult,
+  type AppsLaunchParams,
+  type AppsLaunchResult,
+  type BinaryField,
   type ConnectLaunchParams,
   type ConnectLaunchResult,
   type ConnectLoginParams,
@@ -227,6 +230,37 @@ export class KeymasterConnectClient {
     }
   };
 
+  readonly apps = {
+    /**
+     * Launch a Files application in the wallet sandbox. Requires an established
+     * connection and a user gesture in the calling document; the wallet verifies
+     * the signed manifest independently and this call never inherits the caller's
+     * authorization. Exactly one input form is accepted:
+     * - `{ manifest: Uint8Array }` — raw signed manifest CBOR bytes (sent as a binary payload);
+     * - `{ manifestSeedHashHex }` — the manifest Seed Hash; the wallet fetches and verifies it.
+     */
+    launch: (
+      input: { manifest: Uint8Array | ArrayBuffer } | { manifestSeedHashHex: string },
+      options: { signal?: AbortSignal; timeoutMs?: number } = {},
+    ): Promise<AppsLaunchResult> => {
+      // 在调用瞬间读取本文件文档的用户激活快照；无激活时钱包将拒绝。
+      const ua = (globalThis as { navigator?: { userActivation?: { isActive?: unknown; hasBeenActive?: unknown } } }).navigator?.userActivation;
+      const userActivation = { isActive: ua?.isActive === true, hasBeenActive: ua?.hasBeenActive === true };
+      const params: AppsLaunchParams = "manifest" in input
+        ? {
+            manifest: {
+              $type: "binary",
+              bytes: input.manifest instanceof Uint8Array
+                ? (input.manifest.buffer.slice(input.manifest.byteOffset, input.manifest.byteOffset + input.manifest.byteLength) as ArrayBuffer)
+                : input.manifest,
+            } satisfies BinaryField,
+            userActivation,
+          }
+        : { manifestSeedHashHex: input.manifestSeedHashHex, userActivation };
+      return this.request("apps.launch", params, options);
+    },
+  };
+
   private identityValue: Readonly<NetworkIdentity> | null = null;
   private bindingId: string | null = null;
   private chainHeight: ChainHeightResult | undefined;
@@ -252,6 +286,9 @@ export class KeymasterConnectClient {
   private readonly pending = new Map<string, PendingRequest>();
   private stateValue: KeymasterConnectState = "idle";
   private sessionWindow: Window | null = null;
+  /** 沙箱业务端口传输：端口本身即宿主绑定的实例通道，不走窗口消息。 */
+  private portTransport: MessagePort | null = null;
+  private portMessageHandler: ((event: MessageEvent) => void) | null = null;
   private listenerInstalled = false;
   private readyPromise: Promise<void> | null = null;
   private readyResolve: (() => void) | null = null;
@@ -292,6 +329,14 @@ export class KeymasterConnectClient {
    * @group Transport
    */
   connect(): Promise<void> {
+    // Files 的业务端口优先于网站的弹窗配置。端口未交接时不能回退到窗口。
+    if ((globalThis as { __KEYMASTER_SANDBOX_SHIM__?: boolean }).__KEYMASTER_SANDBOX_SHIM__ === true) {
+      if (this.isConnected()) return Promise.resolve();
+      return this.resolveSandboxPort().then(port => {
+        if (!port) throw new KeymasterTransportError("ready_timeout", "Sandbox business port unavailable");
+        return this.connectViaPort(port);
+      });
+    }
     return this.mode === "popup" ? this.connectPopup() : this.connectAppView();
   }
 
@@ -635,8 +680,57 @@ export class KeymasterConnectClient {
     return ready;
   }
 
+  /** 解析沙箱垫片交接的业务端口；垫片存在但端口未到时等待就绪（模块可能先于端口到达执行）。 */
+  private async resolveSandboxPort(): Promise<MessagePort | null> {
+    const g = globalThis as unknown as {
+      __KEYMASTER_SANDBOX_BUSINESS_PORT__?: unknown;
+      __KEYMASTER_SANDBOX_SHIM__?: unknown;
+      __KEYMASTER_SANDBOX_PORT_READY__?: unknown;
+    };
+    const asPort = (value: unknown): MessagePort | null =>
+      value && typeof value === "object" && typeof (value as { postMessage?: unknown }).postMessage === "function" ? (value as MessagePort) : null;
+    const immediate = asPort(g.__KEYMASTER_SANDBOX_BUSINESS_PORT__);
+    if (immediate) return immediate;
+    if (g.__KEYMASTER_SANDBOX_SHIM__ !== true) return null;
+    const ready = g.__KEYMASTER_SANDBOX_PORT_READY__;
+    if (!ready || typeof (ready as { then?: unknown }).then !== "function") return null;
+    const waited = await Promise.race([
+      Promise.resolve(ready as Promise<unknown>),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 10_000)),
+    ]);
+    return asPort(waited) ?? asPort(g.__KEYMASTER_SANDBOX_BUSINESS_PORT__);
+  }
+
   private connectAppView(): Promise<void> {
     if (this.isConnected()) return Promise.resolve();
+    return this.resolveSandboxPort().then((port) => port ? this.connectViaPort(port) : this.connectAppViewWindow());
+  }
+
+  /** 沙箱业务端口传输：端口即宿主绑定通道，ready 与全部业务帧只走该端口。 */
+  private connectViaPort(port: MessagePort): Promise<void> {
+    const adapter = {
+      closed: false,
+      postMessage: (message: unknown) => { port.postMessage(message); },
+    };
+    const handler = (event: MessageEvent) => {
+      this.handleMessage({ data: event.data, origin: this.targetOrigin, source: adapter } as unknown as MessageEvent);
+    };
+    this.portTransport = port;
+    this.portMessageHandler = handler;
+    port.addEventListener("message", handler);
+    port.start?.();
+    this.sessionWindow = adapter as unknown as Window;
+    try {
+      adapter.postMessage({ v: PROTOCOL_VERSION, type: "ready" });
+    } catch (cause) {
+      this.disconnect(new KeymasterTransportError("send_failed", errorMessage(cause, "Unable to send sandbox ready")));
+      return Promise.reject(new KeymasterTransportError("send_failed", errorMessage(cause, "Unable to send sandbox ready")));
+    }
+    this.setState("connected");
+    return Promise.resolve();
+  }
+
+  private connectAppViewWindow(): Promise<void> {
     const parent = this.mode === "iframe" ? this.environment.parent() : this.environment.opener();
     if (!parent || isWindowClosed(parent)) {
       const code: KeymasterTransportErrorCode = this.stateValue === "idle"
@@ -841,6 +935,11 @@ export class KeymasterConnectClient {
     this.failReady(reason);
     this.stopClosePolling();
     this.sessionWindow = null;
+    if (this.portTransport && this.portMessageHandler) {
+      try { this.portTransport.removeEventListener("message", this.portMessageHandler); } catch { /* 端口已失效 */ }
+    }
+    this.portTransport = null;
+    this.portMessageHandler = null;
     this.authorizationId = null;
     if (this.listenerInstalled) {
       this.environment.removeMessageListener(this.handleMessage);

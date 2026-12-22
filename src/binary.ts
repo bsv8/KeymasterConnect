@@ -97,6 +97,7 @@ const PACKET_SPECS: Record<string, { request?: FieldSpec[]; result?: FieldSpec[]
       { path: ["result", "signature"], kind: "binaryRetained" },
     ],
   },
+  "apps.launch": { request: [{ path: ["params", "manifest"], kind: "binaryPayload" }] },
   "connect.login": { result: [{ path: ["result", "loginProof", "envelope"], kind: "binaryRetained" }, { path: ["result", "loginProof", "signature"], kind: "binaryRetained" }] },
   "connect.launch": { result: [{ path: ["result", "loginProof", "envelope"], kind: "binaryRetained" }, { path: ["result", "loginProof", "signature"], kind: "binaryRetained" }] },
   "channel.message_received": {
