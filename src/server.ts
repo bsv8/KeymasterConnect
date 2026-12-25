@@ -146,6 +146,15 @@ export class KeymasterConnectReceiver {
       try { decoded = decodePacket(event.data, methodHint, "request"); }
       catch (cause) { throw new ProtocolValidationError("invalid_request", cause instanceof Error && cause.message ? cause.message : "Invalid packet payloads"); }
       const parsed = parseRequestMessage(decoded, identity);
+      // 登录报文必须与可信 Receiver 模式匹配：钱包启动（appView）只接受 SDK 注入
+      // 令牌的报文，普通审批（popup）与沙箱只接受普通报文。错配在签发上下文前
+      // 拒绝，不产生审批待办、不签发授权；App 不能自报通信模式。
+      if (parsed.method === "connect.login") {
+        const peerMode = this.options.peer().mode;
+        const hasLaunchToken = "launchToken" in parsed.params;
+        if (peerMode === "appView" && !hasLaunchToken) throw new ProtocolValidationError("invalid_request", "Wallet-launched login must carry the launch token");
+        if (peerMode !== "appView" && hasLaunchToken) throw new ProtocolValidationError("invalid_request", "Launch token is only valid in a wallet-launched context");
+      }
       if (parsed.method === "identity.get" || parsed.method === "intent.sign") assertOriginMatches((parsed.params as { aud: string }).aud, this.expectedAud(event.origin));
       let requests = this.pending.get(event.source!);
       if (requests?.has(parsed.id)) return null;
