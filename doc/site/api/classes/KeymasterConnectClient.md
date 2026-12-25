@@ -24,16 +24,16 @@ const session = await keymaster.login({
 });
 ```
 
-**appView launch**
+**Wallet-launched app (the SDK detects the launch URL itself)**
 
 ```ts
 const keymaster = new KeymasterConnectClient({
-  targetOrigin: sessionWindowOrigin,
-  mode: "appView"
+  targetOrigin: keymasterDeploymentOrigin
 });
 
-await keymaster.connect();
-const session = await keymaster.launch({ launchToken });
+if (keymaster.loginContext.kind === "walletLaunch") {
+  const session = await keymaster.login({ text: "Sign in to Example" });
+}
 ```
 
 ## Connect
@@ -44,7 +44,9 @@ const session = await keymaster.launch({ launchToken });
 
 > **login**(`params`, `options?`): `Promise`\<[`ConnectLoginResult`](../interfaces/ConnectLoginResult.md)\>
 
-Calls `connect.login` to create a persistent Connect session.
+Calls `connect.login` to create a persistent Connect session. In a
+wallet-launched page the SDK injects the one-time launch token itself
+and talks to the launching window; see [KeymasterConnectClient.loginContext](#logincontext).
 
 #### Parameters
 
@@ -77,29 +79,6 @@ Calls `connect.logout` to revoke a persistent Connect session.
 #### Returns
 
 `Promise`\<[`ConnectLogoutResult`](../interfaces/ConnectLogoutResult.md)\>
-
-***
-
-### launch()
-
-> **launch**(`params`, `options?`): `Promise`\<[`ConnectLaunchResult`](../interfaces/ConnectLaunchResult.md)\>
-
-Calls `connect.launch` to consume the one-time launch token of an appView
-session.
-
-#### Parameters
-
-##### params
-
-[`ConnectLaunchParams`](../interfaces/ConnectLaunchParams.md)
-
-##### options?
-
-[`KeymasterRequestOptions`](../interfaces/KeymasterRequestOptions.md)
-
-#### Returns
-
-`Promise`\<[`ConnectLaunchResult`](../interfaces/ConnectLaunchResult.md)\>
 
 ## Identity
 
@@ -284,7 +263,7 @@ inference.
 
 ##### M
 
-`M` *extends* `"identity.get"` \| `"intent.sign"` \| `"cipher.encrypt"` \| `"cipher.decrypt"` \| `"payment.pay"` \| `"payment.status"` \| `"chain.get_height"` \| `"chain.list_script_history"` \| `"chain.get_transaction"` \| `"chain.get_transactions"` \| `"chain.list_script_unspent"` \| `"chain.broadcast"` \| `"application.key"` \| `"application.sign_message"` \| `"application.sign_payment"` \| `"bitfs.seller.status"` \| `"msfile.import"` \| `"msfile.content.read"` \| `"bitfs.purchase"` \| `"bitfs.purchase.status"` \| `"bitfs.purchase.open"` \| `"bitfs.purchase.price"` \| `"bitfs.purchase.range"` \| `"bitfs.streamseed.follow"` \| `"bitfs.streamseed.read"` \| `"domain.profiles"` \| `"domain.get_public_key"` \| `"connect.login"` \| `"connect.logout"` \| `"connect.launch"` \| `"channel.publish"` \| `"channel.subscription_set"` \| `"msfile.stat"` \| `"msfile.seed.read"` \| `"msfile.block.read"`
+`M` *extends* `"identity.get"` \| `"intent.sign"` \| `"cipher.encrypt"` \| `"cipher.decrypt"` \| `"payment.pay"` \| `"payment.status"` \| `"chain.get_height"` \| `"chain.list_script_history"` \| `"chain.get_transaction"` \| `"chain.get_transactions"` \| `"chain.list_script_unspent"` \| `"chain.broadcast"` \| `"application.key"` \| `"application.sign_message"` \| `"application.sign_payment"` \| `"bitfs.seller.status"` \| `"msfile.import"` \| `"msfile.content.read"` \| `"bitfs.purchase"` \| `"bitfs.purchase.status"` \| `"bitfs.purchase.open"` \| `"bitfs.purchase.price"` \| `"bitfs.purchase.range"` \| `"bitfs.streamseed.follow"` \| `"bitfs.streamseed.read"` \| `"domain.profiles"` \| `"domain.get_public_key"` \| `"apps.launch"` \| `"connect.login"` \| `"connect.logout"` \| `"channel.publish"` \| `"channel.subscription_set"` \| `"msfile.stat"` \| `"msfile.seed.read"` \| `"msfile.block.read"`
 
 #### Parameters
 
@@ -340,6 +319,20 @@ Identity returned by the authenticated wallet, or null before establishment.
 ##### Returns
 
 `Readonly`\<[`NetworkIdentity`](../interfaces/NetworkIdentity.md)\> \| `null`
+
+***
+
+### loginContext
+
+#### Get Signature
+
+> **get** **loginContext**(): [`KeymasterLoginContext`](../type-aliases/KeymasterLoginContext.md)
+
+自动识别的启动上下文（不含令牌），供页面决定自动登录或提示从钱包重新打开。
+
+##### Returns
+
+[`KeymasterLoginContext`](../type-aliases/KeymasterLoginContext.md)
 
 ## BitFS
 
@@ -785,6 +778,43 @@ Read the current owner's compressed public key for a domain.
 ##### Returns
 
 `Promise`\<`string`\>
+
+***
+
+### apps
+
+> `readonly` **apps**: `object`
+
+#### launch
+
+> **launch**: (`input`, `options`) => `Promise`\<[`AppsLaunchResult`](../interfaces/AppsLaunchResult.md)\>
+
+Launch a Files application in the wallet sandbox. Requires an established
+connection and a user gesture in the calling document; the wallet verifies
+the signed manifest independently and this call never inherits the caller's
+authorization. Exactly one input form is accepted:
+- `{ manifest: Uint8Array }` — raw signed manifest CBOR bytes (sent as a binary payload);
+- `{ manifestSeedHashHex }` — the manifest Seed Hash; the wallet fetches and verifies it.
+
+##### Parameters
+
+###### input
+
+\{ `manifest`: `ArrayBuffer` \| `Uint8Array`\<`ArrayBufferLike`\>; \} \| \{ `manifestSeedHashHex`: `string`; \}
+
+###### options?
+
+###### signal?
+
+`AbortSignal`
+
+###### timeoutMs?
+
+`number`
+
+##### Returns
+
+`Promise`\<[`AppsLaunchResult`](../interfaces/AppsLaunchResult.md)\>
 
 ***
 

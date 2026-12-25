@@ -195,3 +195,33 @@ Injectable browser primitives used by tests and embedded runtimes.
 #### Returns
 
 `void`
+
+***
+
+### locationHref()?
+
+> `optional` **locationHref**(): `string`
+
+当前文档完整 URL；缺省读 `window.location.href`，用于识别钱包启动参数。
+
+#### Returns
+
+`string`
+
+***
+
+### replaceLocationHref()?
+
+> `optional` **replaceLocationHref**(`href`): `void`
+
+以 replaceState 替换当前 URL（保留 `history.state`）；缺省走真实 history。
+
+#### Parameters
+
+##### href
+
+`string`
+
+#### Returns
+
+`void`

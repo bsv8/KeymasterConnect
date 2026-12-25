@@ -5,9 +5,8 @@
 ```ts
 const keymaster = new KeymasterConnectClient({
   targetOrigin: keymasterDeploymentOrigin,
-  mode: "popup"
 });
-const connected = await keymaster.login({ text: "连接钱包", appIdentity });
+const connected = await keymaster.login({ text: "连接钱包" });
 ```
 
 默认打开完整钱包根页面 `/`，以正常浏览器窗口或标签页展示，不再打开专用协议页，也不设置 popup 尺寸。浏览器决定最终窗口形态。首次调用应来自用户点击，避免被拦截。

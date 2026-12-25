@@ -11,7 +11,7 @@ import {
   type MsFileBlockReadParams, type BinaryField, type ProtocolErrorCode, type IdentityGetParams,
   type IntentSignParams, type CipherEncryptParams, type CipherDecryptParams, type P2pkhTransferAssetId,
   type PaymentPayParams, type PaymentStatusParams,
-  type ConnectLoginParams, type ConnectLogoutParams, type ConnectLaunchParams, type AppsLaunchParams,
+  type ConnectLoginWireParams, type ConnectLogoutParams, type AppsLaunchParams,
   type ProtocolMethod, type ProtocolRequestMessage,
 } from "./protocol.js";
 /** 校验失败：抛出的对象。service 会捕获并组装 ProtocolError。 */
@@ -387,14 +387,25 @@ function expectPaymentChannelId(raw: unknown): string {
  *   - `text` 与 `claims` 与 identity.get 同语义。
  *   - `claims` 可选；缺省 = `[]`（不返回任何 claim）。
  */
-function validateConnectLoginParams(raw: unknown): ConnectLoginParams {
+function validateConnectLoginParams(raw: unknown): ConnectLoginWireParams {
     const obj = expectObject(raw, "connect.login params");
     // 可信来源属于 Receiver 上下文；任何自报身份字段都硬拒绝。
     // publicationProof 是完整发布记录字符串（非来源自报），可选携带；
     // Receiver 只校验类型与非空，解码验签与来源核对归钱包。
     for (const key of Object.keys(obj))
-        if (key !== "text" && key !== "claims" && key !== "publicationProof" && key !== "loginChallenge")
+        if (key !== "text" && key !== "claims" && key !== "publicationProof" && key !== "loginChallenge" && key !== "launchToken")
             throw new ProtocolValidationError("invalid_request", "connect.login contains an unsupported field");
+    // 钱包启动分支：SDK 注入非空 launchToken，与 text/claims 互斥；非法令牌不按缺省处理。
+    if ("launchToken" in obj) {
+        if ("text" in obj || "claims" in obj)
+            throw new ProtocolValidationError("invalid_request", "connect.login launch branch must not carry text or claims");
+        const launchToken = expectNonEmptyString(obj.launchToken, "launchToken");
+        const publicationProof = expectPublicationRecordString(obj.publicationProof);
+        return { launchToken,
+            ...(publicationProof === undefined ? {} : { publicationProof }),
+            ...validateLoginChallenge(obj.loginChallenge),
+        };
+    }
     const text = expectString(obj.text, "text");
     let claims: string[] | undefined;
     if (obj.claims !== undefined) {
@@ -418,20 +429,6 @@ function validateConnectLoginParams(raw: unknown): ConnectLoginParams {
 function validateConnectLogoutParams(raw: unknown): ConnectLogoutParams {
     const obj = expectObject(raw, "connect.logout params");
     return {};
-}
-
-/* ============== connect.launch（施工单 2026-06-29 001 硬切换） ============== */
-function validateConnectLaunchParams(raw: unknown): ConnectLaunchParams {
-    const obj = expectObject(raw, "connect.launch params");
-    if (Object.keys(obj).some((key) => key !== "launchToken" && key !== "publicationProof" && key !== "loginChallenge")) {
-        throw new ProtocolValidationError("invalid_request", "connect.launch contains an unsupported field");
-    }
-    const launchToken = expectNonEmptyString(obj.launchToken, "launchToken");
-    const publicationProof = expectPublicationRecordString(obj.publicationProof);
-    return { launchToken,
-        ...(publicationProof === undefined ? {} : { publicationProof }),
-        ...validateLoginChallenge(obj.loginChallenge),
-    };
 }
 
 /**
@@ -843,7 +840,6 @@ export function parseRequestMessage(raw: unknown, receiverIdentity: NetworkIdent
     switch (method) {
         case "connect.login": normalized = validateConnectLoginParams(params); break;
         case "connect.logout": normalized = validateConnectLogoutParams(params); break;
-        case "connect.launch": normalized = validateConnectLaunchParams(params); break;
         case "apps.launch": normalized = validateAppsLaunchParams(params); break;
         case "identity.get": normalized = validateIdentityGetParams(params); break;
         case "intent.sign": normalized = validateIntentSignParams(params); break;

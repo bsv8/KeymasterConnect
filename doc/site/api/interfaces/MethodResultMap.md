@@ -33,9 +33,9 @@
 | [`bitfs.streamseed.read`](#bitfsstreamseedread) | \{ `status`: `"pending"` \| `"stopped"`; \} \| \{ `status`: `"end"`; `nodeId`: `string`; \} \| \{ `status`: `"available"`; `nodeId`: `string`; `blockLengths`: `number`[]; `content`: [`BinaryField`](BinaryField.md); \} | Yes | — |
 | [`domain.profiles`](#domainprofiles) | [`DomainProfilesResult`](DomainProfilesResult.md) | Yes | — |
 | [`domain.get_public_key`](#domainget-public-key) | `object` | Yes | — |
+| [`apps.launch`](#appslaunch) | [`AppsLaunchResult`](AppsLaunchResult.md) | Yes | — |
 | [`connect.login`](#connectlogin) | [`ConnectLoginResult`](ConnectLoginResult.md) | Yes | — |
 | [`connect.logout`](#connectlogout) | [`ConnectLogoutResult`](ConnectLogoutResult.md) | Yes | — |
-| [`connect.launch`](#connectlaunch) | [`ConnectLaunchResult`](ConnectLaunchResult.md) | Yes | — |
 | [`channel.publish`](#channelpublish) | [`ChannelPublishResult`](ChannelPublishResult.md) | Yes | — |
 | [`channel.subscription_set`](#channelsubscription-set) | [`ChannelSubscriptionSetResult`](ChannelSubscriptionSetResult.md) | Yes | — |
 | [`msfile.stat`](#msfilestat) | [`MsFileStatResult`](MsFileStatResult.md) | Yes | — |
@@ -246,6 +246,12 @@
 
 ***
 
+### apps.launch
+
+> **apps.launch**: [`AppsLaunchResult`](AppsLaunchResult.md)
+
+***
+
 ### connect.login
 
 > **connect.login**: [`ConnectLoginResult`](ConnectLoginResult.md)
@@ -255,12 +261,6 @@
 ### connect.logout
 
 > **connect.logout**: [`ConnectLogoutResult`](ConnectLogoutResult.md)
-
-***
-
-### connect.launch
-
-> **connect.launch**: [`ConnectLaunchResult`](ConnectLaunchResult.md)
 
 ***
 

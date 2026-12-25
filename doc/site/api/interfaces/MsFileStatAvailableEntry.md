@@ -10,6 +10,7 @@
 | [`recommendedFilename`](#recommendedfilename) | `string` | Yes | — |
 | [`fileSizeBytes`](#filesizebytes) | `string` | Yes | 十进制字符串形式的 uint64 字节数。 |
 | [`mediaType`](#mediatype) | `string` | Yes | — |
+| [`description`](#description) | `string` | Yes | 文件当前备注；未填写或已清空时为空字符串。 |
 
 ## Properties
 
@@ -36,3 +37,11 @@
 ### mediaType
 
 > **mediaType**: `string`
+
+***
+
+### description
+
+> **description**: `string`
+
+文件当前备注；未填写或已清空时为空字符串。

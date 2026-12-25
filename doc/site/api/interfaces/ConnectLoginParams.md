@@ -2,6 +2,9 @@
 
 # Interface: ConnectLoginParams
 
+普通登录参数（App 调用 `client.login()` 时传入）。
+钱包主动启动时令牌由 SDK 从启动 URL 注入，App 不能提供 `launchToken`。
+
 ## Properties overview
 
 | Property | Type | Required | Description |

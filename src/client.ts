@@ -17,8 +17,6 @@ import {
   type AppsLaunchParams,
   type AppsLaunchResult,
   type BinaryField,
-  type ConnectLaunchParams,
-  type ConnectLaunchResult,
   type ConnectLoginParams,
   type ConnectLoginResult,
   type ConnectLogoutResult,
@@ -45,8 +43,16 @@ import {
   type ProtocolResultMessage,
 } from "./protocol.js";
 
-/** iframe：钱包内嵌；appView：钱包弹出 App；popup：App 主动打开钱包。 */
-export type KeymasterConnectMode = "iframe" | "appView" | "popup";
+/**
+ * SDK 自动识别的登录上下文（不含令牌）：
+ * - `manual`：普通网页打开，`login()` 时按配置打开钱包；
+ * - `walletLaunch`：钱包已通过启动参数打开本页，`login()` 直接与启动窗口通信；
+ * - `invalid`：启动标记存在但不完整，登录终止，须从钱包重新打开。
+ */
+export type KeymasterLoginContext =
+  | { readonly kind: "manual" }
+  | { readonly kind: "walletLaunch"; readonly mode: "iframe" | "appView"; readonly origin: string }
+  | { readonly kind: "invalid"; readonly reason: string };
 
 export interface DomainQueryOptions extends Pick<KeymasterRequestOptions, "signal"> {
   /** Omit to use the wallet's default service for the current network. */
@@ -66,6 +72,7 @@ export type KeymasterTransportErrorCode =
   | "not_embedded"
   | "no_opener"
   | "appview_session_lost"
+  | "invalid_launch_context"
   | "client_closed"
   | "unsupported_protocol";
 
@@ -116,14 +123,16 @@ export interface KeymasterBrowserEnvironment {
   /** 页面离开时清理本地资源，不等待远端。 */
   addPageHideListener?(listener: () => void): void;
   removePageHideListener?(listener: () => void): void;
+  /** 当前文档完整 URL；缺省读 `window.location.href`，用于识别钱包启动参数。 */
+  locationHref?(): string;
+  /** 以 replaceState 替换当前 URL（保留 `history.state`）；缺省走真实 history。 */
+  replaceLocationHref?(href: string): void;
 }
 
 /** Configuration for {@link KeymasterConnectClient}. */
 export interface KeymasterConnectOptions {
   /** Exact Keymaster deployment origin supplied by the host application. */
   targetOrigin: string;
-  /** 默认 popup；钱包启动的应用根据 URL mode 选择 iframe 或 appView。 */
-  mode?: KeymasterConnectMode;
   /** App 主动打开完整钱包的路径；必须位于 targetOrigin。 */
   popupPath?: string;
   /** 等待完整钱包初始化/解锁并发送 ready 的最长时间，默认两分钟；超时不关闭钱包。 */
@@ -181,15 +190,15 @@ function parseChainHeight(value: unknown): ChainHeightResult | undefined {
  * });
  * ```
  *
- * @example appView launch
+ * @example Wallet-launched app (the SDK detects the launch URL itself)
  * ```ts
  * const keymaster = new KeymasterConnectClient({
- *   targetOrigin: sessionWindowOrigin,
- *   mode: "appView"
+ *   targetOrigin: keymasterDeploymentOrigin
  * });
  *
- * await keymaster.connect();
- * const session = await keymaster.launch({ launchToken });
+ * if (keymaster.loginContext.kind === "walletLaunch") {
+ *   const session = await keymaster.login({ text: "Sign in to Example" });
+ * }
  * ```
  *
  * @groupDescription Connect
@@ -267,7 +276,7 @@ export class KeymasterConnectClient {
   private readonly heightListeners = new Set<(height: ChainHeightResult) => void>();
   private readonly aiTools = new AiToolClient(
     () => this.stateValue === "connected" ? this.bindingId : null,
-    message => { if (!this.sessionWindow || isWindowClosed(this.sessionWindow)) throw new Error("Wallet unavailable"); this.sessionWindow.postMessage(message, this.targetOrigin); },
+    message => { if (!this.sessionWindow || isWindowClosed(this.sessionWindow)) throw new Error("Wallet unavailable"); this.sessionWindow.postMessage(message, this.peerOrigin()); },
     () => this.environment.randomUUID()
   );
 
@@ -278,8 +287,13 @@ export class KeymasterConnectClient {
 
   /** Identity returned by the authenticated wallet, or null before establishment. */
   get networkIdentity(): Readonly<NetworkIdentity> | null { return this.identityValue; }
+  /** 自动识别的启动上下文（不含令牌），供页面决定自动登录或提示从钱包重新打开。 */
+  get loginContext(): KeymasterLoginContext { return this.loginContextValue; }
   private readonly targetOrigin: string;
-  private readonly mode: KeymasterConnectMode;
+  private readonly loginContextValue: KeymasterLoginContext;
+  /** 钱包启动令牌仅在内存中由 SDK 注入，不通过公开 API 暴露。 */
+  private readonly launchTokenValue: string | null;
+  private launchAttemptSent = false;
   private readonly environment: KeymasterBrowserEnvironment;
   private readonly options: Required<Pick<KeymasterConnectOptions,
     "popupPath" | "readyTimeoutMs" | "requestTimeoutMs" | "closePollMs">> & KeymasterConnectOptions;
@@ -301,9 +315,8 @@ export class KeymasterConnectClient {
 
   constructor(options: KeymasterConnectOptions) {
     if ("networkIdentity" in options) throw new TypeError("networkIdentity option has been removed; read identity from the connection result");
+    if ("mode" in options) throw new TypeError("mode option has been removed; the SDK detects the launch environment from the URL");
     this.targetOrigin = normalizeHttpOrigin(options.targetOrigin);
-    this.mode = options.mode ?? "popup";
-    if (!["iframe", "appView", "popup"].includes(this.mode)) throw new TypeError("Invalid Connect transport mode");
     this.options = {
       ...options,
       popupPath: options.popupPath ?? "/",
@@ -312,6 +325,46 @@ export class KeymasterConnectClient {
       closePollMs: positiveNumber(options.closePollMs ?? DEFAULT_CLOSE_POLL_MS, "closePollMs")
     };
     this.environment = options.environment ?? createBrowserEnvironment();
+    const detected = detectLoginContext(this.currentLocationHref(), isSandboxDocument());
+    this.loginContextValue = detected.context;
+    this.launchTokenValue = detected.launchToken;
+  }
+
+  /** 当前文档 URL：优先可注入环境，其次真实 window.location。 */
+  private currentLocationHref(): string {
+    try { return this.environment.locationHref?.() ?? (globalThis as { location?: { href?: unknown } }).location?.href as string ?? ""; }
+    catch { return ""; }
+  }
+
+  /** 钱包启动时与启动窗口通信的来源；其余路径用配置的钱包来源。 */
+  private peerOrigin(): string {
+    return this.loginContextValue.kind === "walletLaunch" ? this.loginContextValue.origin : this.targetOrigin;
+  }
+
+  /** 传输方式：仅内部使用，App 不配置。 */
+  private transportMode(): "popup" | "iframe" | "appView" {
+    return this.loginContextValue.kind === "walletLaunch" ? this.loginContextValue.mode : "popup";
+  }
+
+  private invalidLaunchContextError(): KeymasterTransportError {
+    const reason = this.loginContextValue.kind === "invalid" ? this.loginContextValue.reason : "launch context unavailable";
+    return new KeymasterTransportError("invalid_launch_context", `Wallet launch context is invalid; reopen the app from Keymaster (${reason})`);
+  }
+
+  /** 登录成功后从 URL 移除一次性令牌；失败仅为附属错误，不回滚授权、不输出令牌或完整 URL。 */
+  private clearLaunchTokenFromUrl(): void {
+    try {
+      const href = this.currentLocationHref();
+      if (!href) return;
+      const url = new URL(href);
+      if (!url.searchParams.has("launchToken")) return;
+      url.searchParams.delete("launchToken");
+      if (this.environment.replaceLocationHref) this.environment.replaceLocationHref(url.href);
+      else {
+        const history = (globalThis as { history?: { state: unknown; replaceState(state: unknown, title: string, url: string): void } }).history;
+        history?.replaceState(history.state, "", url.href);
+      }
+    } catch { /* best-effort 附属清理 */ }
   }
 
   /**
@@ -337,7 +390,11 @@ export class KeymasterConnectClient {
         return this.connectViaPort(port);
       });
     }
-    return this.mode === "popup" ? this.connectPopup() : this.connectAppView();
+    if (this.loginContextValue.kind === "invalid") {
+      this.setState("disconnected");
+      return Promise.reject(this.invalidLaunchContextError());
+    }
+    return this.transportMode() === "popup" ? this.connectPopup() : this.connectLaunchedWindow();
   }
 
   /**
@@ -357,20 +414,40 @@ export class KeymasterConnectClient {
     for (const field of ["walletPublicKeyHex", "networkIdentity", "bsvNetwork", "assetId"]) {
       if (field in params) throw new TypeError(`Removed wallet selector: ${field}`);
     }
-    const establishing = ["connect.login", "connect.launch"].includes(method);
+    const establishing = method === "connect.login";
+    if (establishing && "launchToken" in params) throw new TypeError("launchToken is injected by the SDK from the wallet launch URL; applications must not supply it");
     if (this.establishmentActive) throw new TypeError("Connection establishment is already pending");
     if (establishing) this.establishmentActive = true;
+    let launchInjected = false;
     try {
-      // 建连证明在传输层统一附带：无论调用方走 login()/launch() 便捷方法还是
-      // 直接 request("connect.login"/"connect.launch")，当前入口的发布记录
-      // 字符串都会被整体附上（若有）；解码、验签与来源核对全部归钱包。
-      let effectiveParams = params;
-      if ((method === "connect.login" || method === "connect.launch") && (params as Record<string, unknown>).publicationProof === undefined) {
-        effectiveParams = withOwnPublicationRecord(params);
+      // 建连证明在传输层统一附带：无论调用方走 login() 便捷方法还是
+      // 直接 request("connect.login")，当前入口的发布记录字符串都会被整体
+      // 附上（若有）；解码、验签与来源核对全部归钱包。
+      let effectiveParams: MethodParams<M> = params;
+      if (establishing) {
+        // 启动标记残缺时终止本次登录：不猜窗口、不弹窗补救、不自动重试。
+        if (this.loginContextValue.kind === "invalid") throw this.invalidLaunchContextError();
+        const withProof = (params as Record<string, unknown>).publicationProof === undefined
+          ? withOwnPublicationRecord(params)
+          : params;
+        if (this.loginContextValue.kind === "walletLaunch") {
+          if (this.launchAttemptSent) throw new KeymasterTransportError("invalid_launch_context", "Launch token already used; reopen the app from Keymaster");
+          // 钱包启动分支只提交 SDK 注入的令牌（及可选证明/挑战），普通分支的
+          // text/claims 不转成新增权限；沙箱文档为 manual 上下文，走普通报文。
+          const source = withProof as Record<string, unknown>;
+          effectiveParams = {
+            launchToken: this.launchTokenValue,
+            ...(source.publicationProof !== undefined ? { publicationProof: source.publicationProof } : {}),
+            ...(source.loginChallenge !== undefined ? { loginChallenge: source.loginChallenge } : {}),
+          } as MethodParams<M>;
+          launchInjected = true;
+        } else {
+          effectiveParams = withProof as MethodParams<M>;
+        }
       }
       if (establishing && this.pending.size) throw new TypeError("Cannot establish a connection while requests are pending");
-      if (!establishing && !this.bindingId) throw new KeymasterProtocolError("invalid_request", "Login or launch before making business requests");
-      if ([...this.pending.values()].some(request => ["connect.login", "connect.launch"].includes(request.method))) throw new TypeError("Connection establishment is already pending");
+      if (!establishing && !this.bindingId) throw new KeymasterProtocolError("invalid_request", "Login before making business requests");
+      if ([...this.pending.values()].some(request => request.method === "connect.login")) throw new TypeError("Connection establishment is already pending");
       // 只有显式建连可以打开窗口。业务仅使用现有传输，失效直接断开。
       if (establishing) {
         const abortOpening = () => this.disconnect(abortReason(options.signal!));
@@ -379,7 +456,7 @@ export class KeymasterConnectClient {
         finally { options.signal?.removeEventListener("abort", abortOpening); }
       }
       if (establishing && this.pending.size) throw new TypeError("Cannot establish a connection while requests are pending");
-      if ([...this.pending.values()].some(request => ["connect.login", "connect.launch"].includes(request.method))) throw new TypeError("Connection establishment is already pending");
+      if ([...this.pending.values()].some(request => request.method === "connect.login")) throw new TypeError("Connection establishment is already pending");
       if (options.signal?.aborted) throw abortReason(options.signal);
 
       const target = this.sessionWindow;
@@ -429,7 +506,8 @@ export class KeymasterConnectClient {
             method,
             params: effectiveParams
           } as unknown as Record<string, unknown>, method, "request");
-          target.postMessage(packet, this.targetOrigin);
+          if (launchInjected) this.launchAttemptSent = true;
+          target.postMessage(packet, this.peerOrigin());
         } catch (cause) {
           this.deletePending(requestId);
           const error = new KeymasterTransportError("send_failed", errorMessage(cause, "Unable to send Keymaster request"));
@@ -443,7 +521,9 @@ export class KeymasterConnectClient {
   }
 
   /**
-   * Calls `connect.login` to create a persistent Connect session.
+   * Calls `connect.login` to create a persistent Connect session. In a
+   * wallet-launched page the SDK injects the one-time launch token itself
+   * and talks to the launching window; see {@link KeymasterConnectClient.loginContext}.
    *
    * @group Connect
    */
@@ -459,16 +539,6 @@ export class KeymasterConnectClient {
   logout(options?: KeymasterRequestOptions): Promise<ConnectLogoutResult> {
     if (options !== undefined && (typeof options !== "object" || options === null)) return Promise.reject(new TypeError("logout no longer accepts a wallet public key"));
     return this.request("connect.logout", {}, options);
-  }
-
-  /**
-   * Calls `connect.launch` to consume the one-time launch token of an appView
-   * session.
-   *
-   * @group Connect
-   */
-  launch(params: ConnectLaunchParams, options?: KeymasterRequestOptions): Promise<ConnectLaunchResult> {
-    return this.request("connect.launch", params, options);
   }
 
   /**
@@ -644,7 +714,7 @@ export class KeymasterConnectClient {
     if (!pending) return false;
     this.postCancel(requestId);
     this.deletePending(requestId);
-    if (pending.method === "connect.login" || pending.method === "connect.launch") this.disconnect(reason);
+    if (pending.method === "connect.login") this.disconnect(reason);
     pending.reject(reason);
     return true;
   }
@@ -701,9 +771,10 @@ export class KeymasterConnectClient {
     return asPort(waited) ?? asPort(g.__KEYMASTER_SANDBOX_BUSINESS_PORT__);
   }
 
-  private connectAppView(): Promise<void> {
+  /** 钱包启动窗口传输：iframe 用实际父窗口，appView 用 opener；窗口缺失直接失败，不降级 popup。 */
+  private connectLaunchedWindow(): Promise<void> {
     if (this.isConnected()) return Promise.resolve();
-    return this.resolveSandboxPort().then((port) => port ? this.connectViaPort(port) : this.connectAppViewWindow());
+    return this.resolveSandboxPort().then((port) => port ? this.connectViaPort(port) : this.openLaunchedWindow());
   }
 
   /** 沙箱业务端口传输：端口即宿主绑定通道，ready 与全部业务帧只走该端口。 */
@@ -713,7 +784,7 @@ export class KeymasterConnectClient {
       postMessage: (message: unknown) => { port.postMessage(message); },
     };
     const handler = (event: MessageEvent) => {
-      this.handleMessage({ data: event.data, origin: this.targetOrigin, source: adapter } as unknown as MessageEvent);
+      this.handleMessage({ data: event.data, origin: this.peerOrigin(), source: adapter } as unknown as MessageEvent);
     };
     this.portTransport = port;
     this.portMessageHandler = handler;
@@ -730,11 +801,12 @@ export class KeymasterConnectClient {
     return Promise.resolve();
   }
 
-  private connectAppViewWindow(): Promise<void> {
-    const parent = this.mode === "iframe" ? this.environment.parent() : this.environment.opener();
+  private openLaunchedWindow(): Promise<void> {
+    const launchedMode = this.transportMode();
+    const parent = launchedMode === "iframe" ? this.environment.parent() : this.environment.opener();
     if (!parent || isWindowClosed(parent)) {
       const code: KeymasterTransportErrorCode = this.stateValue === "idle"
-        ? (this.mode === "iframe" ? "not_embedded" : "no_opener")
+        ? (launchedMode === "iframe" ? "not_embedded" : "no_opener")
         : "appview_session_lost";
       this.setState("disconnected");
       return Promise.reject(new KeymasterTransportError(
@@ -745,7 +817,7 @@ export class KeymasterConnectClient {
     this.installListener();
     this.sessionWindow = parent;
     try {
-      parent.postMessage({ v: PROTOCOL_VERSION, type: "ready" }, this.targetOrigin);
+      parent.postMessage({ v: PROTOCOL_VERSION, type: "ready" }, this.peerOrigin());
     } catch (cause) {
       this.sessionWindow = null;
       this.setState("disconnected");
@@ -757,7 +829,7 @@ export class KeymasterConnectClient {
   }
 
   private readonly handleMessage = (event: MessageEvent): void => {
-    if (!this.sessionWindow || event.origin !== this.targetOrigin || event.source !== this.sessionWindow) return;
+    if (!this.sessionWindow || event.origin !== this.peerOrigin() || event.source !== this.sessionWindow) return;
     const rawData = event.data as Record<string, unknown> | null;
     if (!rawData || typeof rawData !== "object") return;
 
@@ -798,7 +870,7 @@ export class KeymasterConnectClient {
     }
     if (this.aiTools.handle(value)) return;
     if (value.type === "ready") {
-      if (this.mode === "popup" && this.readyPromise) this.finishReady();
+      if (this.transportMode() === "popup" && this.readyPromise) this.finishReady();
       else if (this.bindingId) this.disconnect(new KeymasterTransportError("wallet_closed", "Wallet runtime changed; login again"));
       return;
     }
@@ -856,13 +928,13 @@ export class KeymasterConnectClient {
         return;
       }
       if (result.error.code === "connection_expired" || result.error.code === "authorization_expired") this.disconnect(new KeymasterProtocolError(result.error.code, result.error.message));
-      if (pending.method === "connect.login" || pending.method === "connect.launch") this.disconnect(new KeymasterProtocolError(result.error.code, result.error.message));
+      if (pending.method === "connect.login") this.disconnect(new KeymasterProtocolError(result.error.code, result.error.message));
       pending.reject(new KeymasterProtocolError(result.error.code, result.error.message));
       return;
     }
     try {
       const identity = validateNetworkIdentity(value.networkIdentity);
-      if (["connect.login", "connect.launch"].includes(pending.method)) {
+      if (pending.method === "connect.login") {
         const connected = result.result as { networkIdentity: unknown; authorizationId: string };
         if (!sameNetworkIdentity(identity, validateNetworkIdentity(connected.networkIdentity)) || typeof value.bindingId !== "string" || !value.bindingId || typeof connected.authorizationId !== "string" || !connected.authorizationId) throw new Error("Invalid connection identity or binding");
         this.aiTools.clear(new Error("Connection binding replaced; register tools again"));
@@ -871,6 +943,8 @@ export class KeymasterConnectClient {
         this.authorizationId = connected.authorizationId;
         this.bindingId = value.bindingId;
         this.setState("connected");
+        // 钱包启动登录成功后从 URL 移除一次性令牌（保留模式/来源/其余参数与 history.state）。
+        if (this.loginContextValue.kind === "walletLaunch") this.clearLaunchTokenFromUrl();
       } else if (!this.identityValue || value.bindingId !== this.bindingId || !sameNetworkIdentity(this.identityValue, identity)) {
         throw new Error("Keymaster connection identity mismatch");
       }
@@ -917,7 +991,7 @@ export class KeymasterConnectClient {
   /** 仅清理本地运行态，页签关闭不发送握手或等待回复。 */
   private readonly handlePageHide = (): void => {
     if (this.sessionWindow && this.bindingId) {
-      try { this.sessionWindow.postMessage({ v: PROTOCOL_VERSION, type: "client_unloaded", bindingId: this.bindingId }, this.targetOrigin); } catch { /* Unload notification is best effort. */ }
+      try { this.sessionWindow.postMessage({ v: PROTOCOL_VERSION, type: "client_unloaded", bindingId: this.bindingId }, this.peerOrigin()); } catch { /* Unload notification is best effort. */ }
     }
     this.disconnect(new KeymasterTransportError("client_closed", "Application page unloaded"));
   };
@@ -982,7 +1056,7 @@ export class KeymasterConnectClient {
 
   private postCancel(id: string): void {
     try {
-      this.sessionWindow?.postMessage({ v: PROTOCOL_VERSION, type: "cancel", id, ...(this.bindingId ? { bindingId: this.bindingId } : {}) }, this.targetOrigin);
+      this.sessionWindow?.postMessage({ v: PROTOCOL_VERSION, type: "cancel", id, ...(this.bindingId ? { bindingId: this.bindingId } : {}) }, this.peerOrigin());
     } catch {
       // Protocol cancellation is best-effort.
     }
@@ -1021,8 +1095,47 @@ export function createBrowserEnvironment(): KeymasterBrowserEnvironment {
     clearInterval: (timer) => window.clearInterval(timer),
     addPageHideListener: listener => window.addEventListener("pagehide", listener),
     removePageHideListener: listener => window.removeEventListener("pagehide", listener),
+    locationHref: () => window.location.href,
+    replaceLocationHref: (href) => window.history.replaceState(window.history.state, "", href),
     randomUUID: () => window.crypto.randomUUID()
   };
+}
+
+/** Files 沙箱垫片存在即沙箱文档：业务只走垫片交接端口，优先于一切 URL 启动标记。 */
+function isSandboxDocument(): boolean {
+  return (globalThis as { __KEYMASTER_SANDBOX_SHIM__?: boolean }).__KEYMASTER_SANDBOX_SHIM__ === true;
+}
+
+/**
+ * 从当前 URL 识别钱包启动上下文。`launchToken`、`sessionWindowOrigin`
+ * 任一键出现，或 `mode=iframe/appView`，即进入钱包启动检查；三项不完整、
+ * 重复或来源不精确时判无效，不猜测缺省模式。普通业务查询（如 `mode=edit`）不占用标记。
+ */
+function detectLoginContext(locationHref: string, sandbox: boolean): { context: KeymasterLoginContext; launchToken: string | null } {
+  const manual = { context: Object.freeze({ kind: "manual" }) as KeymasterLoginContext, launchToken: null };
+  if (sandbox || !locationHref) return manual;
+  let url: URL;
+  try { url = new URL(locationHref); } catch { return manual; }
+  const query = url.searchParams;
+  const modes = query.getAll("mode");
+  const marked = query.has("launchToken") || query.has("sessionWindowOrigin") || modes.includes("iframe") || modes.includes("appView");
+  if (!marked) return manual;
+  const invalid = (reason: string) => ({ context: Object.freeze({ kind: "invalid", reason }) as KeymasterLoginContext, launchToken: null });
+  if (query.getAll("launchToken").length > 1 || query.getAll("sessionWindowOrigin").length > 1 || modes.length > 1)
+    return invalid("duplicate launch parameters");
+  const mode = query.get("mode");
+  if (mode !== "iframe" && mode !== "appView") return invalid("launch mode missing or unsupported");
+  const originRaw = query.get("sessionWindowOrigin");
+  if (!originRaw) return invalid("session window origin missing");
+  let origin: string;
+  try {
+    const parsed = new URL(originRaw);
+    if ((parsed.protocol !== "https:" && parsed.protocol !== "http:") || parsed.origin !== originRaw) throw new Error("not exact origin");
+    origin = parsed.origin;
+  } catch { return invalid("session window origin is not an exact http(s) origin"); }
+  const launchToken = query.get("launchToken");
+  if (!launchToken) return invalid("launch token missing; reopen from Keymaster");
+  return { context: Object.freeze({ kind: "walletLaunch", mode, origin }) as KeymasterLoginContext, launchToken };
 }
 
 function normalizeHttpOrigin(input: string): string {

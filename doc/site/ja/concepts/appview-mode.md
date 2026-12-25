@@ -1,17 +1,15 @@
 # appView モード
 
-Keymaster がアプリを自ら起動する場合、アプリはワンタイムトークンを消費し、ホストウォレット `window.opener` と通信します。中間 Session Window は不要です。
-初期化にウォレット身份は渡しません。`launch` 成功は現在ウォレット公開鍵とネットワークを返し、アプリが自判断・案内します。アプリ発行者公開鍵はウォレット公開鍵ではありません。
+Keymaster がアプリを自ら起動する場合、完全な入口 URL に `mode`、`sessionWindowOrigin`、ワンタイム `launchToken` を書き込みます（パス・クエリ・フラグメントは保持）。アプリが `mode` やトークンを手動で渡すことはもうありません。SDK が構築時に起動コンテキストを自動検出し、アプリは常に `login()` を呼びます。ウォレット起動ブランチでは SDK がトークンを注入し、起動ウィンドウと通信します。
 
 ```ts
 const keymaster = new KeymasterConnectClient({
-  targetOrigin: sessionWindowOrigin, // 起動 URL が注入したホストウォレット正確 origin
-  mode: "appView"
+  targetOrigin: keymasterDeploymentOrigin
 });
 
-await keymaster.connect();
-const session = await keymaster.launch({ launchToken, appIdentity });
+if (keymaster.loginContext.kind === "walletLaunch") {
+  const session = await keymaster.login({ text: "アプリにログイン", loginChallenge });
+}
 ```
 
-SDK は既存 opener を再利用し、傾聴準備後に ready を送信します。opener 喪失時は安全失敗し、
-`window.open()` に切替わることはありません。`connect.launch` は popup モードで使用できず、無効トークンがログインに降格することもありません。
+`loginContext` は三態（`manual`、`walletLaunch`、`invalid`）のみを公開し、トークンは含みません。ウォレット起動時、iframe の通信先は実際の親ウィンドウ、appView の通信先は `window.opener` です。ログイン成功後、SDK は URL からワンタイムトークンを除去します。起動マーカーが不完全または重複する場合はログインを直ちに終了し、ウォレットから再び開くよう促します。ポップアップへの降格は行いません。

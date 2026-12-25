@@ -5,9 +5,8 @@
 ```ts
 const keymaster = new KeymasterConnectClient({
   targetOrigin: keymasterDeploymentOrigin,
-  mode: "popup"
 });
-const connected = await keymaster.login({ text: "Sign in to wallet", appIdentity });
+const connected = await keymaster.login({ text: "Sign in to wallet" });
 ```
 
 The full wallet home page `/` opens by default in a normal browser window or tab — no dedicated protocol page, no popup sizing. The browser decides the final window shape. The first call should come from a user click to avoid being blocked.

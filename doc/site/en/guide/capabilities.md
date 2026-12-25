@@ -5,14 +5,13 @@ pageClass: capability-map-page
 # Capability index
 
 All methods are provided by [`KeymasterConnectClient`](/api/classes/KeymasterConnectClient).
-First-time connections need no prior public key or network; `login / launch` return `networkIdentity`.
+First-time connections need no prior public key or network; `login` return `networkIdentity`.
 All business calls use the current connection binding, carry no wallet public key or network selector, and cannot bypass business confirmation or verification.
 
 | Method | Purpose |
 | --- | --- |
 | `connect.login` | Establish a connection after the user confirms the wallet identity |
 | `connect.logout` | Revoke the current origin's local connection, subscriptions and runtime authorization |
-| `connect.launch` | Establish a session with an appView one-time token |
 | `identity.get` | Return an identity assertion with expiry, audience and signature |
 | `intent.sign` | Sign app-provided bytes under an explicit user intent |
 | `cipher.encrypt` / `cipher.decrypt` | Encrypt/decrypt binary content bound to wallet network, Owner and exact origin |

@@ -5,14 +5,13 @@ pageClass: capability-map-page
 # 能力索引
 
 所有方法都由 [`KeymasterConnectClient`](/api/classes/KeymasterConnectClient) 提供。
-首次连接无需预知公钥和网络；`login / launch` 返回 `networkIdentity`。
+首次连接无需预知公钥和网络；`login` 返回 `networkIdentity`。
 所有业务使用当前连接绑定，不携带钱包公钥或网络选择字段，也不能越过业务确认或验签。
 
 | 方法 | 中文用途 |
 | --- | --- |
 | `connect.login` | 用户确认钱包身份后建立连接 |
 | `connect.logout` | 撤销当前来源的本地连接、订阅和运行授权 |
-| `connect.launch` | 使用 appView 一次性令牌建立会话 |
 | `identity.get` | 返回有有效期、接收方和签名的身份断言 |
 | `intent.sign` | 在明确用户意图下签署 App 提供的字节 |
 | `cipher.encrypt` / `cipher.decrypt` | 在钱包网络、Owner 和精确 origin 下加解密二进制内容 |

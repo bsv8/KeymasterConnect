@@ -5,14 +5,13 @@ pageClass: capability-map-page
 # 機能一覧
 
 すべてのメソッドは [`KeymasterConnectClient`](/api/classes/KeymasterConnectClient) が提供します。
-初回接続時に公開鍵やネットワークを事前に知る必要はありません。`login / launch` は `networkIdentity` を返します。
+初回接続時に公開鍵やネットワークを事前に知る必要はありません。`login` は `networkIdentity` を返します。
 すべての業務は現在の接続紐付けを使用し、ウォレット公開鍵やネットワーク選択欄を持たず、業務確認や検証を回避できません。
 
 | メソッド | 用途 |
 | --- | --- |
 | `connect.login` | ユーザーがウォレット身份を確認後に接続を確立する |
 | `connect.logout` | 現在 origin のローカル接続・購読・実行認可を取消する |
-| `connect.launch` | appView ワンタイムトークンでセッションを確立する |
 | `identity.get` | 有効期限・宛先・署名付き身份表明を返す |
 | `intent.sign` | 明示的なユーザー意思のもとでアプリ提供バイト列に署名する |
 | `cipher.encrypt` / `cipher.decrypt` | ウォレットネットワーク・Owner・正確 origin に紐付けてバイナリを暗号化／復号する |

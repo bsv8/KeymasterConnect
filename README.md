@@ -24,7 +24,7 @@ console.log(connected.networkIdentity);
 
 公开能力包括 Connect、Identity、Cipher、Payment（outputs 数组）、Channel 和 MSFile。首次连接不选择公钥或网络，后续业务使用接收端签发的连接绑定。钱包重置或 Worker 世代改变后旧绑定失效，App 必须显式重新连接。ready 只代表完整钱包已具备传输条件；logout 撤销连接授权，用户可直接关闭页签，无需调用 SDK 或等待回复。取消是尽力通知，不表示已签名/广播的业务可以回滚。产品未上线，wire 固定为 v1，不维护已删除字段兼容分支。
 
-`connect()` 和 ready 只表示传输可用，`login` 或一次性 `launch` 成功后才能调用业务。SDK 不保存浏览器授权恢复记录、不自动重连。App 刷新或连接失效后，popup 模式重新登录，iframe/appView 模式从钱包重新打开。断开清空本地身份与绑定，不重放旧请求。长期应用操作许可由钱包保存，与运行连接分开。页面离开时 SDK 尽力发送带当前连接绑定的卸载通知，再清理本地监听器、计时器和等待任务，不等待远端回复。
+`connect()` 和 ready 只表示传输可用，`login` 成功后才能调用业务。SDK 不保存浏览器授权恢复记录、不自动重连。App 刷新或连接失效后，popup 模式重新登录，iframe/appView 模式从钱包重新打开。断开清空本地身份与绑定，不重放旧请求。长期应用操作许可由钱包保存，与运行连接分开。页面离开时 SDK 尽力发送带当前连接绑定的卸载通知，再清理本地监听器、计时器和等待任务，不等待远端回复。
 
 `payment.pay` 为 outputs 模型：`{ clientRequestId, outputs: [{ amount, script }] }`，顺序即链上顺序，找零由钱包追加；旧 `channelId/paymentType/businessKind/amountSatoshis/recipient/feeRate` 字段与 `payment.channel.register`、`p2pkh.transfer` 已移除。脚本解释经独立子入口 `keymaster-connect/script`（`interpretLockingScript`）供钱包与 CLI Web 展示，不决定是否允许支付。
 

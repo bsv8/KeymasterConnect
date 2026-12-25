@@ -629,6 +629,10 @@ export interface ConnectLoginProof {
     signature: BinaryField;
 }
 
+/**
+ * 普通登录参数（App 调用 `client.login()` 时传入）。
+ * 钱包主动启动时令牌由 SDK 从启动 URL 注入，App 不能提供 `launchToken`。
+ */
 export interface ConnectLoginParams {
     /** One-time challenge issued by the application backend (32 bytes, lowercase hex). */
     loginChallenge?: string;
@@ -648,6 +652,23 @@ export interface ConnectLoginParams {
     publicationProof?: string;
 }
 
+/**
+ * 钱包启动登录的线上报文：SDK 注入启动 URL 的一次性令牌。
+ * 与普通登录报文互斥，不得携带 `text`/`claims`；应用不可自报，通用
+ * `request("connect.login", …)` 同样不能注入。
+ */
+export interface ConnectLaunchLoginParams {
+    /** One-time challenge issued by the application backend (32 bytes, lowercase hex). */
+    loginChallenge?: string;
+    /** 钱包 launcher 写入启动 URL 的一次性令牌，由 SDK 注入。 */
+    launchToken: string;
+    /** 发布来源证明记录字符串；语义与普通登录相同，可选。 */
+    publicationProof?: string;
+}
+
+/** `connect.login` 的两种合法线上报文形状（普通 / 钱包启动），互斥校验。 */
+export type ConnectLoginWireParams = ConnectLoginParams | ConnectLaunchLoginParams;
+
 export interface ConnectLoginResult {
     /** Present when the request includes loginChallenge. */
     loginProof?: ConnectLoginProof;
@@ -666,27 +687,6 @@ export interface ConnectLogoutParams extends Record<string, never> {
 export interface ConnectLogoutResult {
     /** 吊销时间（unix milliseconds）。 */
     revokedAt: number;
-}
-
-export interface ConnectLaunchParams {
-    /** One-time challenge issued by the application backend (32 bytes, lowercase hex). */
-    loginChallenge?: string;
-    /** 由 launcher 写入 client app 启动 URL 的 launchToken。一次性消费。 */
-    launchToken: string;
-    /**
-     * App 入口的发布来源证明记录字符串（可选；钱包发起的目录启动一般不需要客户端提交，
-     * 钱包从所选入口自行读取；应用提交时钱包核对一致性，不能自报来源）。
-     */
-    publicationProof?: string;
-}
-
-export interface ConnectLaunchResult {
-    /** Present when the request includes loginChallenge. */
-    loginProof?: ConnectLoginProof;
-    authorizationId: string;
-    networkIdentity: NetworkIdentity;
-    resolvedClaims: Record<string, ResolvedClaimValue>;
-    resolvedAt: number;
 }
 
 /**
@@ -772,12 +772,11 @@ export const PROTOCOL_METHODS = [
     "bitfs.streamseed.read",
     "domain.profiles",
     "domain.get_public_key",
-    // apps.launch 是普通业务方法（须已建连），不复用 connect.launch 的一次性
-    // launchToken，也不接受 URL；目标身份由钱包对应用单独立验证。
+    // apps.launch 是普通业务方法（须已建连），不复用 connect.login 钱包启动
+    // 分支的一次性 launchToken，也不接受 URL；目标身份由钱包对应用单独立验证。
     "apps.launch",
     "connect.login",
     "connect.logout",
-    "connect.launch",
     // Channel 是唯一的公开频道 API，见 docs/SatSubscription与Channel.md。
     "channel.publish",
     "channel.subscription_set",
@@ -833,9 +832,8 @@ export interface MethodParamsMap {
     "domain.profiles": DomainProfilesParams;
     "domain.get_public_key": DomainGetPublicKeyParams;
     "apps.launch": AppsLaunchParams;
-    "connect.login": ConnectLoginParams;
+    "connect.login": ConnectLoginWireParams;
     "connect.logout": ConnectLogoutParams;
-    "connect.launch": ConnectLaunchParams;
     "channel.publish": ChannelPublishParams;
     "channel.subscription_set": ChannelSubscriptionSetParams;
     "msfile.stat": MsFileStatParams;
@@ -876,7 +874,6 @@ export interface MethodResultMap {
     "apps.launch": AppsLaunchResult;
     "connect.login": ConnectLoginResult;
     "connect.logout": ConnectLogoutResult;
-    "connect.launch": ConnectLaunchResult;
     "channel.publish": ChannelPublishResult;
     "channel.subscription_set": ChannelSubscriptionSetResult;
     "msfile.stat": MsFileStatResult;

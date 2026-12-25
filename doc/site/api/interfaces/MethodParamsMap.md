@@ -36,9 +36,9 @@
 | [`bitfs.streamseed.read`](#bitfsstreamseedread) | `object` | Yes | — |
 | [`domain.profiles`](#domainprofiles) | [`DomainProfilesParams`](DomainProfilesParams.md) | Yes | — |
 | [`domain.get_public_key`](#domainget-public-key) | [`DomainGetPublicKeyParams`](DomainGetPublicKeyParams.md) | Yes | — |
-| [`connect.login`](#connectlogin) | [`ConnectLoginParams`](ConnectLoginParams.md) | Yes | — |
+| [`apps.launch`](#appslaunch) | [`AppsLaunchParams`](AppsLaunchParams.md) | Yes | — |
+| [`connect.login`](#connectlogin) | [`ConnectLoginWireParams`](../type-aliases/ConnectLoginWireParams.md) | Yes | — |
 | [`connect.logout`](#connectlogout) | [`ConnectLogoutParams`](ConnectLogoutParams.md) | Yes | — |
-| [`connect.launch`](#connectlaunch) | [`ConnectLaunchParams`](ConnectLaunchParams.md) | Yes | — |
 | [`channel.publish`](#channelpublish) | [`ChannelPublishParams`](ChannelPublishParams.md) | Yes | — |
 | [`channel.subscription_set`](#channelsubscription-set) | [`ChannelSubscriptionSetParams`](ChannelSubscriptionSetParams.md) | Yes | — |
 | [`msfile.stat`](#msfilestat) | [`MsFileStatParams`](MsFileStatParams.md) | Yes | — |
@@ -269,21 +269,21 @@
 
 ***
 
+### apps.launch
+
+> **apps.launch**: [`AppsLaunchParams`](AppsLaunchParams.md)
+
+***
+
 ### connect.login
 
-> **connect.login**: [`ConnectLoginParams`](ConnectLoginParams.md)
+> **connect.login**: [`ConnectLoginWireParams`](../type-aliases/ConnectLoginWireParams.md)
 
 ***
 
 ### connect.logout
 
 > **connect.logout**: [`ConnectLogoutParams`](ConnectLogoutParams.md)
-
-***
-
-### connect.launch
-
-> **connect.launch**: [`ConnectLaunchParams`](ConnectLaunchParams.md)
 
 ***
 

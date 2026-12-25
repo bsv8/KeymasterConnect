@@ -5,9 +5,8 @@
 ```ts
 const keymaster = new KeymasterConnectClient({
   targetOrigin: keymasterDeploymentOrigin,
-  mode: "popup"
 });
-const connected = await keymaster.login({ text: "ウォレットに接続", appIdentity });
+const connected = await keymaster.login({ text: "ウォレットに接続" });
 ```
 
 既定で完全ウォレットホーム頁 `/` を通常ブラウザウィンドウまたはタブで開きます。専用プロトコル頁を開かず、ポップアップ寸法も設定しません。最終ウィンドウ形態はブラウザが決定します。初回呼出はユーザークリック由来とし、阻止を回避してください。

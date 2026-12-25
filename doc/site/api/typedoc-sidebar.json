@@ -476,6 +476,10 @@
         "link": "/api/interfaces/ConnectLoginParams.md"
       },
       {
+        "text": "ConnectLaunchLoginParams",
+        "link": "/api/interfaces/ConnectLaunchLoginParams.md"
+      },
+      {
         "text": "ConnectLoginResult",
         "link": "/api/interfaces/ConnectLoginResult.md"
       },
@@ -488,12 +492,12 @@
         "link": "/api/interfaces/ConnectLogoutResult.md"
       },
       {
-        "text": "ConnectLaunchParams",
-        "link": "/api/interfaces/ConnectLaunchParams.md"
+        "text": "AppsLaunchParams",
+        "link": "/api/interfaces/AppsLaunchParams.md"
       },
       {
-        "text": "ConnectLaunchResult",
-        "link": "/api/interfaces/ConnectLaunchResult.md"
+        "text": "AppsLaunchResult",
+        "link": "/api/interfaces/AppsLaunchResult.md"
       },
       {
         "text": "DomainProfile",
@@ -622,8 +626,8 @@
         "link": "/api/type-aliases/ConnectPacketDirection.md"
       },
       {
-        "text": "KeymasterConnectMode",
-        "link": "/api/type-aliases/KeymasterConnectMode.md"
+        "text": "KeymasterLoginContext",
+        "link": "/api/type-aliases/KeymasterLoginContext.md"
       },
       {
         "text": "KeymasterConnectState",
@@ -732,6 +736,10 @@
       {
         "text": "ChainTransactionBatchEntry",
         "link": "/api/type-aliases/ChainTransactionBatchEntry.md"
+      },
+      {
+        "text": "ConnectLoginWireParams",
+        "link": "/api/type-aliases/ConnectLoginWireParams.md"
       },
       {
         "text": "ProfileResult",

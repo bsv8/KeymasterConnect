@@ -99,7 +99,6 @@ const PACKET_SPECS: Record<string, { request?: FieldSpec[]; result?: FieldSpec[]
   },
   "apps.launch": { request: [{ path: ["params", "manifest"], kind: "binaryPayload" }] },
   "connect.login": { result: [{ path: ["result", "loginProof", "envelope"], kind: "binaryRetained" }, { path: ["result", "loginProof", "signature"], kind: "binaryRetained" }] },
-  "connect.launch": { result: [{ path: ["result", "loginProof", "envelope"], kind: "binaryRetained" }, { path: ["result", "loginProof", "signature"], kind: "binaryRetained" }] },
   "channel.message_received": {
     event: [
       { path: ["data", "content"], kind: "jsonPayload" },
@@ -329,7 +328,7 @@ export function encodePacket(message: Record<string, unknown>, method: string, d
     const params = cloned.params as Record<string, unknown> | undefined;
     if (params) extractOpReturnScriptField(params, "script", payloads, createdRefs);
   }
-  if (direction === "result" && (method === "identity.get" || method === "connect.login" || method === "connect.launch")) {
+  if (direction === "result" && (method === "identity.get" || method === "connect.login")) {
     applyRetainedClaims(cloned, "encode");
   }
   // 仅为本包在字段路径上创建的引用补内容摘要；不递归搜索用户 JSON 中的同名字段。
@@ -371,7 +370,7 @@ export function decodePacket(packet: unknown, method: string | undefined, direct
       }
     }
   }
-  if (direction === "result" && (method === "identity.get" || method === "connect.login" || method === "connect.launch")) {
+  if (direction === "result" && (method === "identity.get" || method === "connect.login")) {
     applyRetainedClaims(cloned, "decode");
   }
   if (used.size !== payloads.length) throw new TypeError("Unreferenced packet payload");

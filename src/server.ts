@@ -77,7 +77,7 @@ interface Binding { id: string; origin: string; identity: NetworkIdentity; walle
 interface Pending { context: ReceiverRequest; abort: AbortController; }
 
 /** 判断建立连接的方法；ready 只表示传输可用，不属于身份授权。 */
-export function isEstablishing(method: string): boolean { return ["connect.login", "connect.launch"].includes(method); }
+export function isEstablishing(method: string): boolean { return method === "connect.login"; }
 
 export class KeymasterConnectReceiver {
   private readonly bindings = new Map<ConnectPeer, Binding>();

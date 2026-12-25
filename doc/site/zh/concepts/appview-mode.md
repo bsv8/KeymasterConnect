@@ -1,17 +1,15 @@
 # appView 模式
 
-当 Keymaster 主动启动 App 时，App 使用一次性令牌并连接主钱包的 `window.opener`，不需要中间 Session Window。
-初始化不传钱包身份。`launch` 成功返回当前钱包公钥和网络，App 自行判断并提示；App 发布者公钥不是钱包公钥。
+Keymaster 主动启动 App 时，在完整入口 URL 上写入 `mode`、`sessionWindowOrigin` 和一次性 `launchToken`，保留原路径、查询和片段。App 不再手动传 `mode` 或令牌：SDK 构造时自动识别启动上下文，统一调用 `login()`；钱包启动分支由 SDK 注入令牌并与启动窗口通信。
 
 ```ts
 const keymaster = new KeymasterConnectClient({
-  targetOrigin: sessionWindowOrigin, // 启动 URL 注入的主钱包精确来源
-  mode: "appView"
+  targetOrigin: keymasterDeploymentOrigin
 });
 
-await keymaster.connect();
-const session = await keymaster.launch({ launchToken, appIdentity });
+if (keymaster.loginContext.kind === "walletLaunch") {
+  const session = await keymaster.login({ text: "登录应用", loginChallenge });
+}
 ```
 
-SDK 会复用已有 opener，监听就绪后发送 ready。opener 缺失或丢失时安全失败，不会改用
-`window.open()`。`connect.launch` 不能在 Popup 模式使用，无效令牌也不能降级成登录。
+`loginContext` 只暴露三态（`manual`、`walletLaunch`、`invalid`），不含令牌。钱包启动时 iframe 的通信对象是实际父窗口，appView 是 `window.opener`；登录成功后 SDK 从 URL 移除一次性令牌。启动标记残缺或重复时登录直接终止，提示从钱包重新打开，不弹窗、不降级普通登录。

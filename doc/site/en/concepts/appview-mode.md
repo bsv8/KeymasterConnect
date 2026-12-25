@@ -1,17 +1,15 @@
 # appView mode
 
-When Keymaster launches the app itself, the app consumes the one-time token and talks to the host wallet's `window.opener` — no intermediate session window.
-Initialization takes no wallet identity. A successful `launch` returns the current wallet public key and network; the app judges and prompts for itself; the app publisher key is not the wallet key.
+When Keymaster launches the app itself, it writes `mode`, `sessionWindowOrigin` and a one-time `launchToken` onto the full entry URL, preserving path, query and fragment. The app no longer passes `mode` or the token by hand: the SDK detects the launch context at construction and the app always calls `login()`; in the wallet-launch branch the SDK injects the token and talks to the launching window.
 
 ```ts
 const keymaster = new KeymasterConnectClient({
-  targetOrigin: sessionWindowOrigin, // host wallet exact origin injected by the launch URL
-  mode: "appView"
+  targetOrigin: keymasterDeploymentOrigin
 });
 
-await keymaster.connect();
-const session = await keymaster.launch({ launchToken, appIdentity });
+if (keymaster.loginContext.kind === "walletLaunch") {
+  const session = await keymaster.login({ text: "Sign in to the app", loginChallenge });
+}
 ```
 
-The SDK reuses the existing opener and sends ready after the listener is installed. A missing or lost opener fails safely and never falls back to
-`window.open()`. `connect.launch` cannot be used in popup mode, and invalid tokens never degrade into a login.
+`loginContext` exposes only three states (`manual`, `walletLaunch`, `invalid`) and never the token. For a wallet launch, iframe communication targets the actual parent window and appView targets `window.opener`; after a successful login the SDK removes the one-time token from the URL. Incomplete or duplicated launch markers terminate the login immediately with a prompt to reopen from Keymaster — no popup, no downgrade to a normal login.
